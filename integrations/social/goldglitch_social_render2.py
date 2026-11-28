@@ -13,6 +13,7 @@ import hashlib
 import html
 import math
 import os
+import json
 import re
 import struct
 import subprocess
@@ -1183,6 +1184,42 @@ def set_look(look: str | None) -> None:
         LOOK["look"] = look
 
 
+def blender_exe() -> str | None:
+    """Blender (free): BLENDER_EXE in .env, or the usual install folders."""
+    import glob
+    cands = [os.environ.get("BLENDER_EXE", "")]
+    cands += sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender*\blender.exe"), reverse=True)
+    cands += sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender*", "blender.exe")), reverse=True)
+    return next((c for c in cands if c and os.path.exists(c)), None)
+
+
+def hook_clip(question: str, frames: list, seconds: float, name: str) -> str | None:
+    """A 3D scene (Blender, EEVEE on the GPU) behind the hook: the stat in gold, the ball, the clock or an orbit."""
+    exe = blender_exe()
+    if not exe or os.environ.get("REDES_3D", "1") == "0":
+        return None
+    txt = " ".join(str(f[3] or "") for f in frames)
+    pct = re.search(r"(\d{2})\s?%|(\d{2}) por ciento", question + " " + txt)
+    number = (pct.group(1) or pct.group(2)) + "%" if pct else ""
+    h = int(hashlib.md5(question.encode()).hexdigest()[:6], 16)
+    if re.search(r"minut|reloj|tiempo|hora|dura", question, re.I):
+        scene = "reloj"
+    elif number and h % 2 == 0:
+        scene = "numero"
+    else:
+        scene = ("balon", "orbita", "numero" if number else "balon")[h % 3]
+    out = os.path.join(OUT, f"{name}_hook3d.mp4")
+    job = {"escena": scene, "texto": number or "EGG", "seg": round(seconds + 0.3, 2), "out": out, "semilla": h % 997,
+           "motor": os.environ.get("EGG_MOTOR", "EEVEE"), "w": 1080, "h": 1920, "fps": 24}
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "goldglitch_blender.py")
+    try:
+        subprocess.run([exe, "-b", "-P", script, "--", json.dumps(job)], capture_output=True, timeout=1200,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        return None
+    return out if os.path.exists(out) and os.path.getsize(out) > 10_000 else None
+
+
 def read_secs(line: str | None) -> float:
     """Time to read a caption line on a phone (~15 characters per second), for videos without narration."""
     t = strip_emoji(line or "").strip()
@@ -1265,6 +1302,10 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     tidy = lambda x: re.sub(r"\.{2,}", ".", re.sub(r"\b([ap])\. ?m\.", lambda m: m.group(1).upper() + "M", x))
     meta = [{"say": tidy(clean(strip_emoji(f[3] or "").strip())), "vd": (voice[i][1] if voice[i] else read_secs(f[3])),
              "voz": bool(voice[i])} for i, f in enumerate(frames)]
+    if look in getattr(M, "SIG_LOOKS", ()) and frames and meta and meta[0]["say"]:
+        bg = hook_clip(meta[0]["say"], frames, lens[0], name)       # the hook over a 3D scene, when Blender is installed
+        if bg:
+            meta[0]["bg"] = bg
     dirs = M.render_scenes([f[0] for f in frames], lens, d, look, meta)
     fps = M.fps_for(look)
     try:
@@ -1272,12 +1313,20 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     except Exception:
         C = None
     if look in getattr(M, "SIG_LOOKS", ()):              # the dust carries over between scenes: plain joins, no cuts
-        inputs, parts, order = [], [], []
+        inputs, parts, order, k = [], [], [], 0
         for i, dd in enumerate(dirs):
-            inputs += ["-framerate", str(fps), "-i", os.path.join(dd, "%04d.jpg")]
-            parts.append(f"[{i}:v]fps=30,scale=1080:1920,format=yuv420p,setsar=1,trim=duration={lens[i]:.3f},setpts=PTS-STARTPTS[v{i}]")
+            if meta[i].get("bg") and os.path.exists(os.path.join(dd, "0001.png")):     # captions over the 3D clip
+                inputs += ["-stream_loop", "-1", "-i", meta[i]["bg"], "-framerate", str(fps), "-i", os.path.join(dd, "%04d.png")]
+                parts.append(f"[{k}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1[bg{i}];"
+                             f"[{k + 1}:v]fps=30,format=rgba[ov{i}];[bg{i}][ov{i}]overlay=0:0,format=yuv420p,"
+                             f"trim=duration={lens[i]:.3f},setpts=PTS-STARTPTS[v{i}]")
+                k += 2
+            else:
+                inputs += ["-framerate", str(fps), "-i", os.path.join(dd, "%04d.jpg")]
+                parts.append(f"[{k}:v]fps=30,scale=1080:1920,format=yuv420p,setsar=1,trim=duration={lens[i]:.3f},setpts=PTS-STARTPTS[v{i}]")
+                k += 1
             order.append(f"[v{i}]")
-        out = _assemble(inputs, parts, lens, frames, voice, name, 0.0, len(dirs), concat=order)
+        out = _assemble(inputs, parts, lens, frames, voice, name, 0.0, k, concat=order)
         import shutil as _sh
         _sh.rmtree(d, ignore_errors=True)
         return out
