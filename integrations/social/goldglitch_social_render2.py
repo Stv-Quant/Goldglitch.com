@@ -1099,6 +1099,17 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
     return f
 
 
+def musica(path: str, seconds: float, cuts: list[tuple[float, str]], name: str, tema: str = "") -> str:
+    """A different original house / tech-house track for every video (goldglitch_audio); old loop as fallback."""
+    if os.environ.get("REDES_MUSICA", "house") != "loop":
+        try:
+            import goldglitch_audio
+            return goldglitch_audio.pista(path, seconds, cuts, f"{name}|{__import__('time').time_ns()}", tema)
+        except Exception as e:
+            print("musica: uso el loop clásico:", str(e)[:200])
+    return beat(path, seconds, cuts=cuts)
+
+
 def beat(path: str, seconds: float, bpm: int = 148, cuts: list[tuple[float, str]] | None = None) -> str:
     """Original percussion loop (kick, clap, hats, sub, riser) synthesized here — no third-party audio."""
     import random
@@ -1387,7 +1398,8 @@ def _assemble(inputs, parts, durs, frames, voice, name, T, count, concat: list[s
     for d, (_, _, fx, _s) in zip(durs, frames):
         starts.append((acc, fx))
         acc += d - T
-    audio = beat(os.path.join(OUT, f"{name}_beat.wav"), total + 0.5, cuts=starts)
+    audio = musica(os.path.join(OUT, f"{name}_beat.wav"), total + 0.5, starts, name,
+                   " / ".join(str(f[3]) for f in frames[:4] if len(f) > 3 and f[3]))
     out = os.path.join(OUT, f"{name}.mp4")
     a_in, a_parts, mix = ["-i", audio], [], []
     has_voice = any(voice)
