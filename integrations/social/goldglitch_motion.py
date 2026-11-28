@@ -174,7 +174,10 @@ def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "termi
     n = max(2, int(round(seconds * fps)))
     for i in range(n):
         pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f})")
-        pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.jpg"), type="jpeg", quality=84)
+        if meta and meta.get("bg"):          # over a 3D clip: keep the page transparent, composite later in ffmpeg
+            pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.png"), type="png", omit_background=True)
+        else:
+            pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.jpg"), type="jpeg", quality=84)
     return n
 
 
@@ -533,6 +536,8 @@ body.sig .wrap{position:relative;z-index:2}
 .sg-cap{position:fixed;z-index:6;left:40px;right:40px;top:1430px;text-align:center;font:400 118px/1.02 'Anton','Bebas Neue',Impact,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.01em;-webkit-text-stroke:3px #0a0907;paint-order:stroke fill;text-shadow:0 8px 0 rgba(0,0,0,.55),0 0 40px rgba(0,0,0,.6)}
 body.sig.hook .sg-cap{top:1180px;font-size:136px}
 body.sig.hook .sg-win,body.sig.hook .sg-corner,body.sig.hook [data-m=kick]{display:none!important}
+html.bgclip,html.bgclip body,html.bgclip body.sig{background:transparent!important}html.bgclip [data-m=big]{display:none!important}
+html.bgclip .sg-shade{position:fixed;left:0;right:0;bottom:0;height:62%;z-index:2;background:linear-gradient(to top,rgba(5,6,10,.85),rgba(5,6,10,0))}
 .sg-cap span{display:inline-block;margin:0 .14em;padding:0 .14em;border-radius:6px}
 .sg-cap .on{color:#fff}.sg-cap .key{color:#f2c94c}
 .sg-cap .past{color:#fff}
@@ -548,7 +553,7 @@ body.sig.hook .sg-win,body.sig.hook .sg-corner,body.sig.hook [data-m=kick]{displ
 </style>
 <script>
 (function(){
-document.body.classList.add('sig');if(((document.querySelector('[data-m=big]')||{}).textContent||'').trim()==='?')document.body.classList.add('hook');
+document.body.classList.add('sig');if((window.__meta||{}).bg){document.documentElement.classList.add('bgclip');const sh=document.createElement('div');sh.className='sg-shade';document.body.appendChild(sh)}if(((document.querySelector('[data-m=big]')||{}).textContent||'').trim()==='?')document.body.classList.add('hook');
 const W=1080,H=1920,N=""" + str(SIG_N) + r""";
 const M=window.__meta||{},PREV=window.__sigPrev;
 const sc=(window.__scene||[0,1])[0];
@@ -617,9 +622,9 @@ window.__sig=function(t,T){
  if(!ready)setup();
  const push=1+0.05*S(t/Math.max(1,T)),hx0=Math.sin(t*0.7)*6,hy0=Math.cos(t*0.53)*5,rot=Math.sin(t*0.37)*0.35;
  document.documentElement.style.transform='translate('+hx0+'px,'+hy0+'px) scale('+push+') rotate('+rot+'deg)';document.documentElement.style.transformOrigin='50% 46%';
- ctx.fillStyle='#0a0907';ctx.fillRect(0,0,W,H);
+ if(M.bg){ctx.clearRect(0,0,W,H)}else{ctx.fillStyle='#0a0907';ctx.fillRect(0,0,W,H)}
  // perspective grid floor, scrolling toward the viewer
- ctx.strokeStyle='rgba(212,175,55,0.10)';ctx.lineWidth=1.5;const hor=H*0.70,vx=W/2;
+ if(!M.bg){ctx.strokeStyle='rgba(212,175,55,0.10)';ctx.lineWidth=1.5;}const hor=M.bg?H*2:H*0.70,vx=W/2;
  for(let k=-12;k<=12;k++){ctx.beginPath();ctx.moveTo(vx+k*18,hor);ctx.lineTo(vx+k*260,H);ctx.stroke()}
  for(let k=0;k<14;k++){const u=((k+(t*0.9)%1)/14),y=hor+(H-hor)*u*u;ctx.globalAlpha=u;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.globalAlpha=1;
  // comets

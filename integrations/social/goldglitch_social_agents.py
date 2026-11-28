@@ -284,8 +284,8 @@ Entrega:
   competición del dato (realmadrid, psv, championsleague), luego el tema (estadisticasdefutbol, datosdefutbol), al final
   1 general (futbol). PROHIBIDOS los de relleno: fyp, parati, viral, foryou, trending, explore. Nada de apuestas.
   (Cada red usa solo los primeros: TikTok 5, Instagram 8, YouTube 3, Facebook 2.)
-- reel_hook: el gancho del primer segundo (ver HOOKS): UNA pregunta "¿Por qué…?" o "¿Qué pasaría si…?", máx. 70
-  caracteres, sin emojis. Sale en pantalla palabra por palabra, en grande.
+- reel_hook: el gancho del primer segundo (ver HOOKS), el mejor de 5, máx. 70 caracteres, sin emojis. Sale en
+  pantalla palabra por palabra, en grande. hooks_descartados: los otros 4 que pensaste.
 - reel_sub: segunda línea del reel, máx. 40 caracteres.
 {"- edu_title (máx. 50 caracteres) y edu_body (3 a 5 frases cortas, una por línea) para la imagen." if post['type'] in TEXT_TYPES else ''}
 {self._meme_ask(post) if post['type'] == 'meme' else ''}
@@ -297,14 +297,19 @@ No escribas hashtags dentro de ig, fb ni tiktok (van aparte) y no uses "#" para 
 PARTIDOS Y FECHAS (crítico): la hora actual está en los datos ("ahora"). Solo presenta como futuro un partido que esté en
 los datos de próximos partidos con su hora; los resultados van en pasado. Los titulares y tendencias son noticias que YA
 pasaron: nunca los presentes como un partido por jugarse ni inventes un partido. Si dudas de si ya se jugó, no lo menciones.
-HOOKS (el gancho decide todo en el primer segundo y medio; estilo de los reels que más retienen):
-- El gancho es una PREGUNTA RARA, MUY ESPECÍFICA Y VISUAL que abre una curiosidad que el espectador necesita cerrar,
-  y que el video responde DESPUÉS con la estadística. Fórmulas: "¿Por qué…?" (algo extraño pero real del fútbol) y
-  "¿Qué pasaría si…?" (un escenario imaginable al instante). Ejemplos del tono (no los copies):
-  "¿Por qué los porteros le tienen miedo al minuto 88?", "¿Qué pasaría si este partido durara 200 minutos?",
-  "¿Por qué el Real Madrid casi nunca pierde cuando marca primero?", "¿Qué pasa con los goles cuando llueve en Manizales?",
-  "¿Por qué este equipo hace más córners perdiendo que ganando?". Debe salir de los datos de la pieza (equipo, partido,
-  mercado o dato ancla) y la respuesta tiene que estar en el video: nunca prometas algo que el video no muestra.
+HOOKS (el gancho decide todo en el primer segundo y medio; es lo más importante de la pieza):
+- Antes de escribir, piensa 5 ganchos distintos para esta pieza y quédate con el MEJOR (el más específico, el que más
+  obliga a quedarse a ver la respuesta). Devuelve los otros 4 en "hooks_descartados".
+- Fórmulas que funcionan (rota entre ellas; nunca la misma dos piezas seguidas):
+  · "¿Sabías que…?" + un dato raro y concreto: "¿Sabías que el Arsenal casi nunca empata cuando hace 8 córners?"
+  · "Imaginate que…" + una situación que el espectador se pueda imaginar al instante: "Imaginate que el partido
+    termina 0-0 al minuto 80: mirá lo que dicen los datos.", "Imaginate ser el portero del Chelsea esta noche."
+  · "¿Por qué…?" / "¿Qué pasaría si…?" + algo extraño pero real del fútbol.
+  · "Nadie está mirando esto…" / "Esto pasa 9 de cada 10 veces…" + el dato ancla.
+- Prohibido en ganchos: dinero, ganar plata, apuestas, "imaginate que te ganás…", hacerse rico, cuotas, premios (es
+  lo que hace que TikTok baje los videos). El premio del gancho es SABER algo antes que los demás.
+- Debe salir de los datos de la pieza (equipo, partido, mercado o dato ancla) y la respuesta tiene que estar en el
+  video: nunca prometas algo que el video no muestra. Máximo 12 palabras.
 - Nada de ganchos genéricos ("mirá esto", "los datos de hoy", "3 partidos, 1 dato", "el dato que nadie mira").
 - No uses la palabra "parche" en ganchos ni títulos.
 - voz_cierre: cierre (máx. 30 palabras), tono serio y pausado: somos cien por ciento objetivos, solo datos; el historial
