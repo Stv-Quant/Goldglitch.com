@@ -802,18 +802,19 @@ def with_mandatory(plan: list[dict], today: str, state: dict) -> list[dict]:
     c = Committee.__new__(Committee)
     c.today, c.mode, c.state = today, "extra_noche", state
     return c.mandatory([{**p, "redes": _redes(p.get("redes"), p.get("type", ""))} for p in plan or []], "00:00")
-NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["youtube"], "meme": ["instagram"], "reel": ["tiktok"],
+NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["youtube"], "meme": ["instagram"], "reel": ["tiktok", "instagram", "facebook", "youtube"],
                "educativo": ["facebook"], "mito_dato": ["instagram"], "pregunta": ["instagram"], "picks_dia": ["instagram"]}
 
 
-FILL_TYPES = {   # what each network gets when the committee planned fewer than the daily minimum
-    "instagram": ["meme", "mito_dato", "pregunta", "reel", "meme", "picks_dia", "mito_dato", "reel"],
-    "facebook": ["sabias_que", "noticia", "educativo", "pregunta", "sabias_que", "reel", "noticia", "educativo"],
+FILL_TYPES = {   # what each network gets when the committee planned fewer than the daily minimum (mostly reels)
+    "instagram": ["reel", "picks_dia", "reel", "mito_dato", "reel", "meme", "reel", "sabias_que", "reel", "pregunta", "reel", "reel"],
+    "facebook": ["reel", "sabias_que", "reel", "picks_dia", "reel", "noticia", "reel", "mito_dato", "reel", "educativo", "reel", "reel"],
     "tiktok": ["reel", "noticia", "meme", "sabias_que", "picks_dia", "mito_dato", "reel", "nba", "pregunta", "noticia",
                "reel", "meme", "sabias_que", "mito_dato", "reel", "noticia"],
-    "youtube": ["reel", "nba", "educativo", "reel", "mito_dato", "reel", "sabias_que", "reel"],
+    "youtube": ["reel", "nba", "reel", "picks_dia", "reel", "mito_dato", "reel", "sabias_que", "reel", "educativo", "reel", "reel"],
 }
-MIN_PER_NET = {"tiktok": 16, "instagram": 8, "facebook": 8, "youtube": 8}   # TikTok is where our audience lives
+MIN_PER_NET = {"tiktok": 16, "instagram": 12, "facebook": 12, "youtube": 12}   # more reels / Shorts everywhere
+FILL_V = 2              # bump when the daily minimums change: today's plan is topped up right away
 
 
 def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) -> list[dict]:
