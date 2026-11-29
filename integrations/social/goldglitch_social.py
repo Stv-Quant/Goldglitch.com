@@ -393,6 +393,13 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     if t in ("meme", "reel", "pregunta", "picks_dia"):        # ride what is happening right now
         try:
             data["tendencias_del_momento"] = T.brief(n=6)
+            try:                                    # what our own agents saw trending inside each network
+                import goldglitch_social_computer as _C
+                seen = _C.trend_brief()
+                if seen:
+                    data["visto_en_redes_hoy"] = seen
+            except Exception:
+                pass
         except Exception:
             pass
     if t == "reel" and reel_of == "picks_dia" and not rows:     # no matches left today: a curiosity reel, not a skip
@@ -1037,7 +1044,7 @@ def _tick(dry: bool) -> None:
         save_json(STATE, st)
 
     # 3c) community management: replies and likes on every network, every REDES_COMUNIDAD_HORAS between 10:00 and 22:00
-    every = float(os.environ.get("REDES_COMUNIDAD_HORAS", "4") or 4)
+    every = float(os.environ.get("REDES_COMUNIDAD_HORAS", "3") or 3)
     if AGENT is not None and not dry and 10 <= now.hour < 22 and time.time() - float(st.get("community_at") or 0) > every * 3600:
         import goldglitch_social_computer as C
         sess = B.brave_sessions(B.load_config())

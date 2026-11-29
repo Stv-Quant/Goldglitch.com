@@ -1,4 +1,4 @@
-"""EGG · biblioteca de formatos de video (40), para que ningún video se parezca al anterior.
+"""EGG · biblioteca de formatos de video (46), para que ningún video se parezca al anterior.
 
 Cada formato = un motor visual + sus parámetros + un brief para el agente que escribe el guion:
   clickbait   (motor pop)     el principal: titulares que obligan a mirar, conteos, mito/realidad, "espera al final"
@@ -32,6 +32,7 @@ TEMAS = {
     "real_noticia": {"resultados", "picks_dia", "nba"}, "real_tv": {"picks_dia", "nba", "resultados"},
     "real_blanco_negro": {"texto", "resultados"}, "real_documental": {"texto", "resultados", "picks_dia"},
     "toon_explica": {"texto", "picks_dia", "meme"}, "toon_comic_sin_pibe": {"meme", "texto", "resultados"},
+    "pop_top3_estadio": {"picks_dia", "nba"}, "real_previa": {"picks_dia", "nba"}, "alerta_estadio_noche": {"picks_dia", "nba", "resultados"},
 }
 
 FAMILIAS = {
@@ -41,7 +42,7 @@ FAMILIAS = {
                   "con 'atención', 'ojo', 'ahora mismo'; nunca inventes un peligro: la alerta es sobre un dato real."),
     "cartoon": ("CARTOON", 1.5, "cercano, divertido y curioso, como contarle algo increíble a un amigo; el Pibe "
                 "(la mascota) presenta. Frases con ritmo y humor sano."),
-    "realista": ("REALISTA", 1.2, "serio y cinematográfico, sobre imágenes reales de estadios; frases con peso, "
+    "realista": ("REALISTA", 2.4, "serio y cinematográfico, sobre imágenes reales de estadios; frases con peso, "
                  "como un narrador de documental o una transmisión de TV."),
     "senal": ("SEÑAL", 1.0, "el estilo de la landing: polvo dorado que pasa de ruido a dato; ritmo pausado, una idea "
               "por escena."),
@@ -126,6 +127,19 @@ FORMATOS = [
     F("real_noche", "realista", "real", "La noche antes del partido, en la ciudad: misterio.", estilo="cine", grade="noche",
       luz="noche"),
     F("real_blanco_negro", "realista", "real", "Blanco y negro, clásico, historia del fútbol.", estilo="doc", grade="bn"),
+    # ---------------- cámara 2.5D sobre estadio real (los que más crecen) ----------------
+    F("pop_top3_estadio", "clickbait", "pop", "Top 3 en cuenta regresiva sobre tomas reales de estadio con cámara de cine.", 1.3,
+      banner="TOP 3", pal="fuego", fondo="foto", layout="top", cara="boom"),
+    F("pop_mito_estadio", "clickbait", "pop", "Mito o realidad sobre el estadio: la creencia arriba, el dato que la rompe abajo.",
+      banner="¿MITO O REALIDAD?", pal="azul", fondo="foto", cara="piensa"),
+    F("pop_espera_estadio", "clickbait", "pop", "'Espera al final' con tomas de estadio: la revelación en la última escena.", 1.2,
+      banner="ESPERA AL FINAL", pal="morado", fondo="foto", sticker="ojos"),
+    F("alerta_estadio_noche", "alarmista", "alerta", "Alerta sobre tomas de estadio de noche: el dato que nadie vio venir.",
+      banner="ALERTA", color="azul", fondo="foto", luz="noche"),
+    F("real_dron", "realista", "real", "Como un dron sobrevolando el estadio: épico, panorámico, la cifra gigante.", 1.2,
+      estilo="deporte", grade="teal"),
+    F("real_previa", "realista", "real", "La previa del partido como tráiler: tensión, cifras, cuenta regresiva.", 1.2,
+      estilo="cine", grade="calido"),
     # ---------------- señal ----------------
     F("senal", "senal", "senal", "Partículas doradas: de ruido a dato."),
 ]
