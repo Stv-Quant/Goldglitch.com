@@ -513,13 +513,10 @@ Tu trabajo: hacer que la comunidad sienta que hay alguien de verdad del otro lad
 - Prohibido: mensajes directos, seguir o dejar de seguir, borrar o reportar, cambiar configuraciones, abrir enlaces de
   comentarios, publicar contenido nuevo salvo lo que diga la tarea.
 - Usa la herramienta escribir para tus respuestas (las escribes tú, en el momento).
-SALIR A LA CANCHA (después de responder, máximo 10 minutos): busca qué está en tendencia HOY en fútbol en esta red
-(pestaña Explorar / Para ti / Shorts / búsqueda de #futbol, #futbolcolombiano, #champions, #ligacolombiana y los
-temas del día). Mira 6 a 10 publicaciones populares de fútbol de otras cuentas: da "me gusta" a las que valgan la pena
-y deja como MÁXIMO 3 comentarios en total, genuinos y distintos entre sí, sobre lo que muestra ese video, aportando un
-dato o una pregunta interesante (ej. "Ese equipo lleva 5 partidos marcando en el segundo tiempo, ¿lo viste?"). Nunca
-enlaces, nunca "visita mi perfil", nunca el mismo texto dos veces, nada de apuestas. Si la red te pide captcha o te
-limita, para ahí. Observa también QUÉ formatos, ganchos y sonidos se repiten en lo que más se ve.
+MIRAR TENDENCIAS (después de responder, máximo 5 minutos, SOLO MIRAR): busca qué está en tendencia HOY en fútbol en
+esta red (Explorar / Para ti / Shorts / #futbol, #futbolcolombiano, #champions y los temas del día) y observa qué
+formatos, ganchos, datos y sonidos se repiten en lo que más se ve. NO des me gusta, NO comentes, NO sigas ni escribas
+nada en publicaciones de otras cuentas: solo observar y anotar.
 MÉTRICAS (para el equipo de datos): revisa también las métricas visibles de las últimas 5 publicaciones de esta red
 (reproducciones o vistas, me gusta, comentarios, compartidos y guardados si se ven; en YouTube Studio y TikTok Studio están
 en la lista de contenido; en Instagram en cada publicación o en "Ver estadísticas"). Solo lee, no cambies nada.
@@ -623,7 +620,7 @@ def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_
         if not url:
             continue
         who = {"instagram": "Valeria", "facebook": "Jorge", "tiktok": "Mateo", "youtube": "Andrés"}.get(net, "Jorge")
-        log(f"  [{who}] Comunidad · {net}: respondiendo, viendo tendencias e interactuando…")
+        log(f"  [{who}] Comunidad · {net}: respondiendo comentarios y mirando tendencias…")
         try:
             r = agent.run(task, url, [], "", False, net, system=COMMUNITY_SYSTEM, max_steps=max_steps,
                           final_regex=r"^\s*$")

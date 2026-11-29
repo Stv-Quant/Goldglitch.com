@@ -34,7 +34,7 @@ const root=document.createElement('div');root.className='ar';document.body.appen
 const cv=document.createElement('canvas');cv.width=W;cv.height=H;root.appendChild(cv);const g=cv.getContext('2d');
 const lo=document.createElement('canvas'),lg=lo.getContext('2d',{willReadFrequently:true});
 const q=s=>document.querySelector('[data-m='+s+']');
-const bigT=(M.big||(q('big')||{}).textContent||'').trim(),smallT=(M.small!=null?M.small:((q('small')||{}).textContent||'')).trim(),kickT=(M.kick!=null?M.kick:((q('kick')||{}).textContent||'')).trim();
+const bigT=(M.big||(window.__bigText?window.__bigText():((q('big')||{}).textContent||''))).trim(),smallT=(M.small!=null?M.small:((q('small')||{}).textContent||'')).trim(),kickT=(M.kick!=null?M.kick:((q('kick')||{}).textContent||'')).trim();
 const isNum=/\d/.test(bigT),isQ=/[¿?]/.test(bigT),isEnd=/GRATIS/i.test(bigT);
 const cl=x=>Math.min(1,Math.max(0,x)),E=x=>{x=cl(x);return 1-Math.pow(1-x,3)};
 const BK=x=>{x=cl(x);const c=2;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
@@ -206,7 +206,7 @@ function drawText(t,k){
   g.fillStyle=C.acc;if(ST!=='tiza'&&ST!=='sombras'&&ST!=='ascii')g.fillRect(-w/2-26,-ks*.75,w+52,ks*1.4);g.fillStyle=ST==='tiza'?C.acc:(ST==='dither'?'#e8e2d0':C.ink);g.textAlign='center';g.textBaseline='middle';g.fillText(kickT.toUpperCase(),0,0);g.restore();g.globalAlpha=1}
  // big
  const up0=ST==='libreta'||ST==='garabato'||ST==='tiza'?bigT:bigT.toUpperCase();
- const up=(window.__tick&&ST!=='voxel'&&!M.still&&/\d/.test(up0))?window.__tick(up0,(t-0.25)/0.8):up0;
+ const up=(window.__tick&&ST!=='voxel'&&!M.still&&/\d/.test(up0))?window.__tick(up0,(t-0.3)/1.4):up0;
  const maxS=bigT.length<=4?(ST==='pixel'?200:400):(ST==='pixel'?110:250);let s=fit(up,mw,maxS,font);let lines=[up];
  if(s<130&&up.includes(' ')){s=Math.min(maxS,fit(up.split(' ').reduce((a,b)=>a.length>b.length?a:b),mw,maxS,font));lines=wrap(up,mw,font,s)}
  const y0=820-(lines.length-1)*s*.5;

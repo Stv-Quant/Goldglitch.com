@@ -149,7 +149,7 @@ document.body.classList.add('rl');
 const cl=x=>Math.min(1,Math.max(0,x)),E=x=>{x=cl(x);return 1-Math.pow(1-x,3)},EO=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
 let seed=(SC[0]+3)*7919;const R=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
 const q=s=>document.querySelector('[data-m='+s+']');
-const bigT=((q('big')||{}).textContent||'').trim(),smallT=((q('small')||{}).textContent||'').trim(),kickT=((q('kick')||{}).textContent||'').trim();
+const bigT=((window.__bigText?window.__bigText():((q('big')||{}).textContent||''))).trim(),smallT=((q('small')||{}).textContent||'').trim(),kickT=((q('kick')||{}).textContent||'').trim();
 const root=document.createElement('div');root.className='rl s-'+st;root.style.setProperty('--ac',ac);document.body.appendChild(root);
 root.innerHTML="<div class='rl-ph'></div><div class='rl-grade'></div><canvas class='rl-rain' width='1080' height='1920'></canvas><div class='rl-leak'></div>"+
  "<div class='rl-slab'></div><div class='rl-kick'></div><div class='rl-big'></div><div class='rl-small'></div><div class='rl-cap'></div>"+
@@ -195,7 +195,7 @@ window.__real=function(t,T){
  // rain
  rc.clearRect(0,0,W,H);if(drops.length){rc.strokeStyle='rgba(220,230,255,.35)';rc.lineWidth=2;rc.beginPath();
   drops.forEach(d=>{const y=(d.y+t*d.v)%2000-80,x=d.x+((d.y+t*d.v)/2000|0)*37%1080-y*0.12;rc.moveTo(x,y);rc.lineTo(x-d.l*0.12,y+d.l)});rc.stroke()}
- if(window.__tick&&/\d/.test(bigT))big.textContent=window.__tick(bigT,(t-0.2)/0.85);
+ if(window.__tick&&/\d/.test(bigT))big.textContent=window.__tick(bigT,(t-0.3)/1.4);
  // typography in
  const a=cl((t-0.2)/0.6),b=cl((t-0.55)/0.5),c=cl((t-0.05)/0.4);
  if(st==='cine'){big.style.opacity=E(a);big.style.letterSpacing=(0.24+0.18*(1-E(cl(t/3))))+'em';big.style.filter='blur('+(1-E(a))*14+'px)'}

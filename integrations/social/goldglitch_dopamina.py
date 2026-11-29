@@ -14,6 +14,7 @@ La exageración es de la forma; los datos no cambian.
 from __future__ import annotations
 
 TICK = r"""<script>
+window.__bigText=function(){const el=document.querySelector('[data-m=big]');if(!el)return '';return (el.dataset.count&&el.dataset.n)?el.dataset.n+'%':el.textContent.trim()};
 window.__tick=function(s,p){p=Math.min(1,Math.max(0,p));if(p>=1||!s)return s;const m=String(s).match(/\d[\d.,]*/);if(!m)return s;
  const raw=m[0],dec=(raw.match(/[.,](\d{1,2})$/)||[0,''])[1].length,sep=dec?raw.slice(-dec-1,-dec):'',num=parseFloat(raw.replace(/[.,](?=\d{3}(\D|$))/g,'').replace(',', '.'));
  if(!isFinite(num))return s;const e=1-Math.pow(1-p,3),v=num*e;let out=dec?v.toFixed(dec).replace('.',sep||'.'):String(Math.round(v));
@@ -46,20 +47,20 @@ const showBar=LK!=='pop'&&SC[1]>2;
 window.__dopa=function(t,T){
  T=Math.max(T,0.1);const k=t/T;
  // continuous push-in, never static
- let s=1+0.05*EIO(k),tx=0,ty=0,rot=0,blur=0;
+ let s=1+0.035*EIO(k),tx=0,ty=0,rot=0,blur=0;
  // punch-in on each spoken word (stronger on numbers) + shake on numbers
  let imp=0,num=0;for(let i=0;i<wt.length;i++){const a=t-wt[i];if(a>=0&&a<0.24){const v=Math.exp(-a*15);imp+=v;if(numW[i])num+=v}}
- s+=0.018*Math.min(imp,2)+0.04*Math.min(num,1.2);
- tx+=Math.sin(t*63)*num*12;ty+=Math.cos(t*51)*num*9;
+ s+=0.008*Math.min(imp,2)+0.025*Math.min(num,1.2);
+ tx+=Math.sin(t*40)*num*6;ty+=Math.cos(t*33)*num*4;
  // scene entrance, orchestrated: a different move each scene
- const e=cl(t/0.28),ie=1-EO(e);
+ const e=cl(t/0.45),ie=1-EO(e);
  if(SC[0]>0||t<0.3){
   if(mode===0){s*=1+0.24*ie;blur=ie*9}
   else if(mode===1){tx+=ie*(SC[0]%2?1:-1)*760;blur=ie*12}
   else if(mode===2){rot+=ie*-7;s*=1+0.14*ie;blur=ie*6}
   else{ty+=ie*-520;blur=ie*10}}
  // pattern interrupt in long scenes
- if(T>3.2){const p=(t%2.4)/2.4,a=t-Math.floor(t/2.4)*2.4;if(t>1.2&&a<0.16)s*=1+0.05*(1-a/0.16)}
+ if(T>4.5){const a=t-Math.floor(t/3.6)*3.6;if(t>1.8&&a<0.22)s*=1+0.03*(1-a/0.22)}
  body.style.transform='translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) rotate('+rot.toFixed(2)+'deg) scale('+s.toFixed(4)+')';
  body.style.filter=blur>0.3?'blur('+blur.toFixed(1)+'px)':'';
  // bursts
@@ -69,7 +70,7 @@ window.__dopa=function(t,T){
    g.fillStyle=PAL[i%PAL.length];if(i%3===0){g.beginPath();for(let j=0;j<10;j++){const r=j%2?7:18,aa=j/10*Math.PI*2;g.lineTo(Math.cos(aa)*r,Math.sin(aa)*r)}g.fill()}
    else g.fillRect(-6,-14,12,28*Math.abs(Math.cos(a*10+i)));g.restore()}});
  // white flash on number hits
- if(num>0.6){g.fillStyle='rgba(255,255,255,'+Math.min(0.28,(num-0.6)*0.5)+')';g.fillRect(0,0,1080,1920)}
+ if(num>0.8){g.fillStyle='rgba(255,255,255,'+Math.min(0.12,(num-0.8)*0.3)+')';g.fillRect(0,0,1080,1920)}
  // progress bar (goal-gradient)
  if(showBar){const p=(SC[0]+cl(k))/SC[1];g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,0,1080,12);const gr=g.createLinearGradient(0,0,1080,0);gr.addColorStop(0,'#ffd23f');gr.addColorStop(1,'#ff4d6d');g.fillStyle=gr;g.fillRect(0,0,1080*p,12)}
 };

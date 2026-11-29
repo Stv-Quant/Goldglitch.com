@@ -59,7 +59,7 @@ const PAL=[["#2ec4f1","#1b98e0","#ffd23f"],["#ff5d5d","#e23b3b","#ffe14d"],["#ff
  ["#9b6bff","#6c3dff","#5be3ff"],["#ff8a3d","#ff6a00","#fff07a"],["#ff6fb5","#e0408f","#ffe14d"],["#3dd6d0","#14a3a8","#ff5d5d"]];
 const PSET=F.pals||[0,1,2,3,4,5,6,7];const pal=F.oscuro?["#1b1036","#07040f",["#ffd23f","#5be3ff","#ff4d6d"][SC[0]%3]]:PAL[PSET[(SC[0]*3+((M.say||'').length))%PSET.length]];
 const q=s=>document.querySelector('[data-m='+s+']');
-const bigT=((q('big')||{}).textContent||'').trim(),smallT=((q('small')||{}).textContent||'').trim(),kickT=((q('kick')||{}).textContent||'').trim();
+const bigT=((window.__bigText?window.__bigText():((q('big')||{}).textContent||''))).trim(),smallT=((q('small')||{}).textContent||'').trim(),kickT=((q('kick')||{}).textContent||'').trim();
 const isNum=/\d|\?|%/.test(bigT),isEnd=/GRATIS/i.test(bigT),isQ=/^\s*[¿?]/.test(bigT);
 const root=document.createElement('div');root.className='tn';document.body.appendChild(root);
 root.innerHTML="<div class='tn-bg'></div><div class='tn-rays'></div><div class='tn-dots'></div><svg class='tn-doo' viewBox='0 0 1080 1920'></svg>"+

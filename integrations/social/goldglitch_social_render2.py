@@ -1030,6 +1030,11 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
                                  kicker=r.get("group") or "Probabilidad",
                                  bars=[(r["label"][:28], p, pcolor(p)), ("No pasa", 1 - p, "#5a544a")]), 2.8, "reveal",
                       f"{r['label']}: {_say_pct(p)}. Una de cada {fail} veces no pasa."))
+            for d in (r.get("datos") or [])[:1]:          # the why: a real streak behind the number (people learn)
+                bigd = f"{d['n']} DE {d['ventana']}" if d["tipo"] in ("over", "ambos") else (f"{d['n']} GOLES" if d["tipo"] == "goleador" else f"{d['n']} SEGUIDOS")
+                f.append((reel_frame(bigd, f"{d['equipo']}: {d['texto']}", color="#ff4d6d" if d.get("mala") else "#00f0a0", accent=acc,
+                                     kicker="El porqué del dato", top=r["league"], glitch=False), 2.8, "slide",
+                          f"¿Por qué? {d['equipo']} lleva {d['texto']}. Eso también lo mira el modelo."))
         best = max(rows, key=lambda r: float(r["p"]))
         f.append((reel_frame("EL MÁS FUERTE", "de hoy", kicker="Ranking",
                              bars=[(f"{r['home']}–{r['away']}"[:30], float(r["p"]), pcolor(float(r["p"]))) for r in rows]), 2.6, "punch",
@@ -1292,8 +1297,8 @@ def reel_video(frames: list[tuple[str, float, str]], name: str) -> str:
     voice = _voiceover(frames, name)            # [(path, seconds) | None] per scene
     T = 0.14                                                # transition length
     pace = {"muy_rapido": 0.9, "elegante": 1.2}.get(STYLE["ritmo"], 1.0)
-    calm = (LOOK.get("look") or "") == "senal"            # slower rhythm: time for the dust to land and to read
-    pace, tail = (max(pace, 1.15), 0.7) if calm else (pace, 0.45)
+    calm = os.environ.get("REDES_RITMO", "calmado") != "rapido"   # slower rhythm: time to read and to understand the data
+    pace, tail = (max(pace, 1.2), 0.85) if calm else (pace, 0.45)
     lens = [max(10, int((max(secs * pace, (voice[i][1] + tail) if voice[i] else (read_secs(frames[i][3]) + tail) if calm else 0)
                          + T) * 30)) / 30
             for i, (_, secs, _fx, _s) in enumerate(frames)]   # a scene lasts at least as long as its line
