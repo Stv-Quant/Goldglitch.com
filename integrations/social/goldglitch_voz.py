@@ -167,7 +167,7 @@ def serio() -> bool:
 def pausado(text: str) -> str:
     """Longer pauses between ideas: sentence ends and colons become ellipses, which every engine reads as a breath."""
     import re
-    if not serio() or os.environ.get("REDES_VOZ_PAUSAS", "0") != "1":
+    if os.environ.get("REDES_VOZ_PAUSAS", "1") != "1":
         return text
     t = re.sub(r"([.!?])\s+(?=\S)", r"\1.. ", text.strip())
     return re.sub(r"\.{4,}", "...", t)
@@ -175,7 +175,7 @@ def pausado(text: str) -> str:
 
 def _tempo(res: list) -> list:
     """Slow the narration down a little (pitch kept): REDES_VOZ_TEMPO, 0.9 by default in the serious tone."""
-    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "1.0"))
+    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "0.94"))
     if abs(tempo - 1) < 0.01:
         return res
     try:
@@ -205,10 +205,14 @@ PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Gli
 
 
 def pronuncia(text: str) -> str:
-    """How the brand is said out loud (the cloned voice reads it as it is written)."""
+    """How the brand is said out loud, and a more human read: no SHOUTED words (caps are read flat or spelled),
+    a breath after commas in long sentences, and no symbols."""
     import re
     for pat, rep in PRONUNCIA:
         text = re.sub(pat, rep, text)
+    text = re.sub(r"\b([A-ZÁÉÍÓÚÑ]{4,})\b", lambda m: m.group(1).capitalize(), text)
+    text = re.sub(r"[·•|/]+", ", ", text)
+    text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
     return text
 
 
@@ -242,7 +246,7 @@ def _say_many(items: list[tuple[str, str]]) -> list:
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"jobs": jobs, "ref": REF if os.path.exists(REF) else None,
                    "exaggeration": float(os.environ.get("REDES_VOZ_EMOCION", "0.55" if serio() else "0.8")),   # calm / passionate
-                   "cfg": float(os.environ.get("REDES_VOZ_RITMO", "0.35")), "temperature": float(os.environ.get("REDES_VOZ_TEMP", "0.75"))}, f, ensure_ascii=False)
+                   "cfg": float(os.environ.get("REDES_VOZ_RITMO", "0.3")), "temperature": float(os.environ.get("REDES_VOZ_TEMP", "0.8"))}, f, ensure_ascii=False)
     try:
         r = subprocess.run([VPY, os.path.join(HERE, "goldglitch_voz_worker.py"), spec], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

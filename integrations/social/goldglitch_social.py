@@ -434,6 +434,9 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         if not rows:
             raise SkipPiece("no quedan partidos de hoy de ligas top sin mostrar (los de mañana se publican mañana)"
                             if reel_of == "picks_dia" else "no hay partidos de ligas top para esta pieza")
+    if rachas and reel_of in ("picks_dia",):            # each pick carries the real streaks of its two teams
+        for r in rows:
+            r["datos"] = [x for x in rachas if x["equipo"] in (r.get("home"), r.get("away"))][:2]
     if rachas and reel_of != "rachas":      # every piece can lean on a real streak of today's teams
         data["rachas_del_dia"] = [f"{x['equipo']}: {x['texto']} (hoy vs {x['rival']}, {x['league']})" for x in rachas[:6]]
     data["ahora"] = now.strftime("%Y-%m-%d %H:%M (hora de Colombia)")
