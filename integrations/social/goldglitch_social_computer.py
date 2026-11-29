@@ -513,13 +513,22 @@ Tu trabajo: hacer que la comunidad sienta que hay alguien de verdad del otro lad
 - Prohibido: mensajes directos, seguir o dejar de seguir, borrar o reportar, cambiar configuraciones, abrir enlaces de
   comentarios, publicar contenido nuevo salvo lo que diga la tarea.
 - Usa la herramienta escribir para tus respuestas (las escribes tú, en el momento).
+SALIR A LA CANCHA (después de responder, máximo 10 minutos): busca qué está en tendencia HOY en fútbol en esta red
+(pestaña Explorar / Para ti / Shorts / búsqueda de #futbol, #futbolcolombiano, #champions, #ligacolombiana y los
+temas del día). Mira 6 a 10 publicaciones populares de fútbol de otras cuentas: da "me gusta" a las que valgan la pena
+y deja como MÁXIMO 3 comentarios en total, genuinos y distintos entre sí, sobre lo que muestra ese video, aportando un
+dato o una pregunta interesante (ej. "Ese equipo lleva 5 partidos marcando en el segundo tiempo, ¿lo viste?"). Nunca
+enlaces, nunca "visita mi perfil", nunca el mismo texto dos veces, nada de apuestas. Si la red te pide captcha o te
+limita, para ahí. Observa también QUÉ formatos, ganchos y sonidos se repiten en lo que más se ve.
 MÉTRICAS (para el equipo de datos): revisa también las métricas visibles de las últimas 5 publicaciones de esta red
 (reproducciones o vistas, me gusta, comentarios, compartidos y guardados si se ven; en YouTube Studio y TikTok Studio están
 en la lista de contenido; en Instagram en cada publicación o en "Ver estadísticas"). Solo lee, no cambies nada.
 Al final usa terminar con estado "publicado" y en detalle: cuántas respuestas, cuántos me gusta, 2 o 3 temas o preguntas
 frecuentes de la comunidad, y una última línea que empiece exactamente con METRICAS: seguida de un JSON
 [{"publicacion": "título o primeras palabras", "fecha": "como se vea", "vistas": n, "likes": n, "comentarios": n,
-"compartidos": n, "guardados": n}] (usa null si no se ve). Si no hay comentarios nuevos, termina igual."""
+"compartidos": n, "guardados": n}] (usa null si no se ve), y otra línea que empiece exactamente con TENDENCIAS:
+seguida de un JSON {"temas": [...], "ganchos": [...], "formatos": [...], "sonidos": [...], "comentarios_fuera": n}
+con lo que viste en tendencia (frases cortas, sin inventar). Si no hay comentarios nuevos, termina igual."""
 
 COMMUNITY_TASKS = {
     "youtube": ("https://studio.youtube.com/", "En YouTube Studio > 'Comentarios' (menú izquierdo), pestaña 'Sin respuesta' / "
@@ -565,7 +574,47 @@ def save_social_metrics(net: str, detail: str) -> int:
     return len(rows)
 
 
-def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_steps: int = 60) -> dict:
+TREND_NOTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redes_tendencias_vistas.json")
+
+
+def save_trend_notes(net: str, detail: str) -> int:
+    """What the community agents saw trending on each network (topics, hooks, formats, sounds) → the writers use it."""
+    import re as _re
+    m = _re.search(r"TENDENCIAS:\s*(\{.*?\})\s*$", detail or "", _re.S | _re.M)
+    if not m:
+        return 0
+    try:
+        row = json.loads(m.group(1))
+    except ValueError:
+        return 0
+    try:
+        data = json.load(open(TREND_NOTES, encoding="utf-8"))
+    except (OSError, ValueError):
+        data = []
+    data = (data + [{"red": net, "visto": time.strftime("%Y-%m-%d %H:%M"),
+                     **{k: row.get(k) for k in ("temas", "ganchos", "formatos", "sonidos", "comentarios_fuera")}}])[-120:]
+    with open(TREND_NOTES, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    return 1
+
+
+def trend_brief(hours: float = 36) -> dict:
+    """Last things the agents saw trending, merged across networks (for the writers' briefing)."""
+    try:
+        data = json.load(open(TREND_NOTES, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    cut = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - hours * 3600))
+    rows = [r for r in data if (r.get("visto") or "") >= cut]
+    out: dict = {}
+    for k in ("temas", "ganchos", "formatos", "sonidos"):
+        vals = [x for r in rows for x in (r.get(k) or []) if isinstance(x, str)]
+        if vals:
+            out[k] = list(dict.fromkeys(vals))[:8]
+    return out
+
+
+def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_steps: int = 80) -> dict:
     """One round of community management on each network (CLI screen agent)."""
     out = {}
     for net in nets:
@@ -574,12 +623,14 @@ def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_
         if not url:
             continue
         who = {"instagram": "Valeria", "facebook": "Jorge", "tiktok": "Mateo", "youtube": "Andrés"}.get(net, "Jorge")
-        log(f"  [{who}] Comunidad · {net}: respondiendo comentarios y dando me gusta…")
+        log(f"  [{who}] Comunidad · {net}: respondiendo, viendo tendencias e interactuando…")
         try:
             r = agent.run(task, url, [], "", False, net, system=COMMUNITY_SYSTEM, max_steps=max_steps,
                           final_regex=r"^\s*$")
             detail = (getattr(agent, "last", {}) or {}).get("detalle", "")
             out[net] = (r, detail)
+            if save_trend_notes(net, detail):
+                log(f"  [{who}] Tendencias de {net} anotadas para los guionistas")
             n = save_social_metrics(net, detail)
             if n:
                 who = {"instagram": "Daniela", "facebook": "Jorge", "tiktok": "Mateo", "youtube": "Andrés"}.get(net, "Jorge")

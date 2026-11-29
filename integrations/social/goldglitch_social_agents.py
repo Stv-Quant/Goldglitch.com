@@ -290,6 +290,7 @@ Entrega:
 {"- edu_title (máx. 50 caracteres) y edu_body (3 a 5 frases cortas, una por línea) para la imagen." if post['type'] in TEXT_TYPES else ''}
 {self._meme_ask(post) if post['type'] == 'meme' else ''}
 {"Si en los datos hay tendencias_del_momento, monta el gancho y el texto sobre la que más pegue con esta pieza (sin inventar hechos)." if data.get("tendencias_del_momento") and post['type'] != 'meme' else ''}
+{"Mira visto_en_redes_hoy (lo que nuestros agentes vieron en tendencia dentro de cada red): copia el ESTILO de los ganchos y formatos que más se repiten, nunca su contenido." if data.get("visto_en_redes_hoy") else ''}
 {self._seo_ask(post)}
 {self._market_ask(post)}
 {self._net_ask(post)}
