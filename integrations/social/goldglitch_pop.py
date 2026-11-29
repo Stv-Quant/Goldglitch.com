@@ -87,7 +87,8 @@ root.innerHTML="<div class='pp-bg'></div><canvas class='pp-fx' width='1080' heig
  "<svg class='pp-face' viewBox='-100 -100 200 200'></svg><svg class='pp-stk' viewBox='-100 -100 200 200'></svg><div class='pp-cap'></div><div class='pp-url'>easygoldglitch.com</div>";
 const $=c=>root.querySelector('.'+c);
 const bg=$('pp-bg');
-if((fondo==='foto')&&M.foto){bg.innerHTML="<div class='pp-ph' style=\"background-image:url('"+M.foto+"')\"></div>"}
+if(fondo==='foto'&&M.bg){document.documentElement.style.background='transparent';document.body.style.setProperty('background','transparent','important');bg.style.background='linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.55))'}
+else if((fondo==='foto')&&M.foto){bg.innerHTML="<div class='pp-ph' style=\"background-image:url('"+M.foto+"')\"></div>"}
 else if(fondo==='split'||layout==='mito'||layout==='antes'){bg.innerHTML="<div class='pp-half' style='top:0;background:"+(layout==='antes'?'#3a3a3a':'#e5192c')+"'></div><div class='pp-half' style='bottom:0;background:"+(layout==='antes'?pal[0]:'#00b84a')+"'></div>"}
 else if(fondo==='neon'){root.classList.add('neon');bg.style.background='radial-gradient(ellipse at 50% 40%,#1a1030,#05040a 70%)';bg.innerHTML="<div style='position:absolute;inset:0;background-image:linear-gradient("+KC+"22 2px,transparent 2px),linear-gradient(90deg,"+KC+"22 2px,transparent 2px);background-size:90px 90px'></div>"}
 else if(fondo==='cuadricula'){root.classList.add('papel');bg.style.background='#f6f1e4';bg.innerHTML="<div style='position:absolute;inset:0;background-image:linear-gradient(#6aa0ff44 2px,transparent 2px),linear-gradient(90deg,#6aa0ff44 2px,transparent 2px);background-size:60px 60px'></div><div style='position:absolute;left:120px;top:0;bottom:0;width:4px;background:#ff5a5a88'></div>"}
@@ -229,7 +230,7 @@ root.innerHTML="<div class='al-bg'></div><canvas class='al-fx' width='1080' heig
  "<div class='al-big'></div><div class='al-small'></div><div class='al-cap'></div>"+
  "<div class='al-tick'><b>EGG</b><span></span></div><div class='al-url'>easygoldglitch.com</div>";
 const $=c=>root.querySelector('.'+c);
-if(F.fondo==='foto'&&M.foto)$('al-bg').innerHTML="<div class='al-ph' style=\"background-image:url('"+M.foto+"')\"></div>";else $('al-bg').style.background='radial-gradient(ellipse at 50% 30%,#2a0508,#050505 70%)';
+if(F.fondo==='foto'&&M.bg){document.documentElement.style.background='transparent';document.body.style.setProperty('background','transparent','important');$('al-bg').style.background='linear-gradient(180deg,rgba(40,0,0,.55),rgba(0,0,0,.7))'}else if(F.fondo==='foto'&&M.foto)$('al-bg').innerHTML="<div class='al-ph' style=\"background-image:url('"+M.foto+"')\"></div>";else $('al-bg').style.background='radial-gradient(ellipse at 50% 30%,#2a0508,#050505 70%)';
 const tapeS=root.querySelector('.al-tape span');if(tapeS)tapeS.textContent=(' ⚠ '+banner).repeat(8);
 const kick=$('al-kick');kick.textContent=kickT?('// '+kickT):'';
 const big=$('al-big');const ws=bigT.split(/\s+/),longest=Math.max(...ws.map(w=>w.length),1);

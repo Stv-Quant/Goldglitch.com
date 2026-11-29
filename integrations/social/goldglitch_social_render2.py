@@ -14,6 +14,7 @@ import html
 import math
 import os
 import json
+import random
 import re
 import struct
 import subprocess
@@ -1389,9 +1390,24 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
         if look == "real" or fmt.get("fondo") == "foto":   # real stadium photos, a new angle per scene
             try:
                 import goldglitch_real as RL
-                for m, foto in zip(meta, RL.fondos(fmt, len(meta), name)):
-                    if foto:
-                        m["foto"] = foto
+                fotos = RL.vistas(fmt, len(meta), name)
+                clips = [None] * len(meta)
+                try:                                       # 2.5D camera moves on each photo (free, local)
+                    import goldglitch_camara as CAM
+                    rng = random.Random(name)
+                    movs = list(CAM.MOVS)
+                    rng.shuffle(movs)
+                    jobs = [{"img": f, "seg": lens[i] + 0.2, "mov": movs[i % len(movs)],
+                             "out": os.path.join(OUT, f"{name}_cam{i:02d}.mp4")} for i, f in enumerate(fotos) if f]
+                    got = iter(CAM.clips(jobs))
+                    clips = [next(got, None) if f else None for f in fotos]
+                except Exception as e:
+                    print("  cámara 2.5D no disponible:", str(e)[:160])
+                for m, f, c in zip(meta, fotos, clips):
+                    if c:
+                        m["bg"] = c
+                    elif f:
+                        m["foto"] = RL.data_uri(f)
             except Exception as e:
                 print("  fondos reales no disponibles:", str(e)[:160])
     for i, m in enumerate(meta):                          # captions on the real timing of each word
@@ -1409,7 +1425,7 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
         import goldglitch_cuts as C
     except Exception:
         C = None
-    if look in getattr(M, "SIG_LOOKS", ()):              # the dust carries over between scenes: plain joins, no cuts
+    if look in getattr(M, "SIG_LOOKS", ()) or any(m.get("bg") for m in meta):   # dust carries over / moving backgrounds
         inputs, parts, order, k = [], [], [], 0
         for i, dd in enumerate(dirs):
             if meta[i].get("bg") and os.path.exists(os.path.join(dd, "0001.png")):     # captions over the 3D clip
