@@ -15,8 +15,24 @@ from __future__ import annotations
 import hashlib
 import random
 
-REGLA = (" Reglas: el gancho promete algo que el video SÍ entrega; datos verdaderos; nada de apuestas, cuotas, dinero "
-         "ni premios; sin marcas de casas de apuestas ni escudos.")
+REGLA = (" Reglas: el CENTRO del video es SIEMPRE una estadística real (del modelo, del historial, de la racha o del "
+         "partido del día); el formato es solo la forma de contarla, no un video de curiosidades sueltas. El gancho "
+         "promete algo que el video SÍ entrega; datos verdaderos; nada de apuestas, cuotas, dinero ni premios; sin "
+         "marcas de casas de apuestas ni escudos.")
+
+# which video themes each format fits (reel_of: picks_dia | nba | resultados | texto | meme)
+TODOS = {"picks_dia", "nba", "resultados", "texto", "meme"}
+TEMAS = {
+    "pop_top3": {"picks_dia", "nba"}, "pop_top5": {"picks_dia", "nba"},
+    "pop_antes_ahora": {"texto", "resultados"}, "pop_pov": {"texto", "meme", "picks_dia"},
+    "pop_dato_loco": {"texto", "meme", "resultados"}, "pop_quiz": {"picks_dia", "texto", "resultados"},
+    "pop_mito_realidad": {"picks_dia", "texto", "resultados"}, "pop_espera_final": {"picks_dia", "nba", "resultados"},
+    "alerta_ultima_hora": {"picks_dia", "nba", "resultados"}, "alerta_breaking": {"resultados", "picks_dia", "nba"},
+    "alerta_roja": {"picks_dia", "nba", "resultados"}, "alerta_ojo_dato": {"picks_dia", "nba", "texto"},
+    "real_noticia": {"resultados", "picks_dia", "nba"}, "real_tv": {"picks_dia", "nba", "resultados"},
+    "real_blanco_negro": {"texto", "resultados"}, "real_documental": {"texto", "resultados", "picks_dia"},
+    "toon_explica": {"texto", "picks_dia", "meme"}, "toon_comic_sin_pibe": {"meme", "texto", "resultados"},
+}
 
 FAMILIAS = {
     "clickbait": ("CLICKBAIT", 3.0, "titulares que obligan a mirar hasta el final: curiosidad, sorpresa, conteo o "
@@ -126,10 +142,15 @@ def brief(fid: str) -> str:
     return f"FORMATO {nombre} · {fid}: {f['brief']} Tono: {tono}{REGLA}"
 
 
-def elegir(st: dict | None, tag: str) -> str:
-    """Weighted pick (clickbait first), never one of the last 12 used."""
+def encaja(fid: str, tema: str | None) -> bool:
+    return not tema or tema in TEMAS.get(fid, TODOS)
+
+
+def elegir(st: dict | None, tag: str, tema: str | None = None) -> str:
+    """Weighted pick (clickbait first) among the formats that fit this video's theme, never one of the last 12 used."""
     recent = list((st or {}).get("formatos_recientes") or [])[-12:]
-    cands = [f for f in FORMATOS if f["id"] not in recent] or FORMATOS
+    fit = [f for f in FORMATOS if encaja(f["id"], tema)] or FORMATOS
+    cands = [f for f in fit if f["id"] not in recent] or fit
     rng = random.Random(int(hashlib.md5(f"fmt|{tag}".encode()).hexdigest()[:8], 16))
     w = [FAMILIAS[f["familia"]][1] * f["peso"] for f in cands]
     fid = rng.choices(cands, weights=w, k=1)[0]["id"]
