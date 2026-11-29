@@ -498,6 +498,21 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
             [V.cta(w, h)] if h > 1400 else [])
 
     feed = R.render(slides(1080, 1350), 1080, 1350, f"{tag}_feed")
+    if feed and os.environ.get("REDES_IMG_ARTE", "1") != "0":     # the cover in one of the 23 animation art styles
+        try:
+            import goldglitch_arte as AR
+            est = AR.estilo_para(tag, (st or {}).get("img_estilos") if isinstance(st, dict) else None)
+            kick = {"picks_dia": "Picks del día", "nba": "NBA", "resultados": "Resultados"}.get(t) or \
+                {"pregunta": "Tu turno", "mito_dato": "Mito vs dato", "sabias_que": "¿Sabías que…?", "noticia": "Noticia"}.get(t, "El dato")
+            cov = AR.still(tx.get("edu_title") or tx.get("cover_title") or "", tx.get("cover_subtitle") or "", kick, est,
+                           feed[0].replace(".jpg", f"_{est}.jpg"))
+            if cov:
+                feed[0] = cov
+                if isinstance(st, dict):
+                    st["img_estilos"] = ((st.get("img_estilos") or []) + [est])[-20:]
+                log(f"  Portada en estilo {est}")
+        except Exception as e:
+            log(f"  portada con estilo: {e}")
     # TikTok gets the same piece as a fast reel
     video = V.reel_video(V.reel_script(reel_of if reel_of in ("picks_dia", "resultados", "nba") else "texto", rows, tx, wfn,
                                        facts.get("record")), f"{tag}_reel")

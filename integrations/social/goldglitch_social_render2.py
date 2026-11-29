@@ -1175,7 +1175,7 @@ def beat(path: str, seconds: float, bpm: int = 148, cuts: list[tuple[float, str]
 
 TRANSITIONS = ["zoomin", "slideup", "smoothleft", "circleopen", "fadewhite", "slidedown", "radial", "smoothup"]
 LOOK: dict = {}
-LOOKS = ("senal", "toon", "pop", "alerta", "real")   # engines; formats (40) in goldglitch_formatos · the landing's particles: noise that turns into the number (karaoke, terminal, slow)
+LOOKS = ("senal", "toon", "pop", "alerta", "real", "arte")   # engines; formats (40) in goldglitch_formatos · the landing's particles: noise that turns into the number (karaoke, terminal, slow)
 LOOK_TRANSITIONS = {
     "diario": ["slideleft", "wipeleft", "slideup", "wiperight"], "cuaderno": ["slideup", "wipeup", "slidedown", "smoothleft"],
     "trapo": ["squeezeh", "wipeleft", "slideright", "squeezev"], "cartel": ["hlslice", "vuslice", "slideleft", "zoomin"],
@@ -1184,7 +1184,7 @@ LOOK_TRANSITIONS = {
     "esmeralda": ["fade", "circleopen", "smoothup", "fadeblack"], "bbc": ["zoomin", "smoothleft", "fade", "squeezev"],
     "noche": ["fadeblack", "smoothup", "fade", "smoothleft"],
     "toon": ["circleopen", "radial", "zoomin", "slideup"], "pop": ["zoomin", "hlslice", "slideup", "pixelize"],
-    "alerta": ["pixelize", "hlslice", "fadewhite", "vrslice"], "real": ["fade", "smoothleft", "fadeblack", "smoothup"],
+    "alerta": ["pixelize", "hlslice", "fadewhite", "vrslice"], "arte": ["circleopen", "pixelize", "radial", "slideup"], "real": ["fade", "smoothleft", "fadeblack", "smoothup"],
     "terminal": ["pixelize", "slideup", "smoothleft", "zoomin"], "marcador": ["wipeleft", "slideup", "wiperight", "zoomin"],
     "ultima_hora": ["slideleft", "fadewhite", "slideright", "squeezev"], "neon": ["hlslice", "vrslice", "pixelize", "radial"],
     "editorial": ["fade", "smoothup", "fadeblack", "smoothleft"], "tablero": ["wipeup", "circleopen", "wipedown", "smoothright"],
@@ -1387,6 +1387,14 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     if fmt:
         for m in meta:
             m["fmt"] = fmt
+        if look == "arte" and fmt.get("estilo") == "roto":   # rotoscoping traces real stadium photos
+            try:
+                import goldglitch_real as RL
+                for m, f in zip(meta, RL.vistas({"luz": "dia"}, len(meta), name)):
+                    if f:
+                        m["foto"] = RL.data_uri(f)
+            except Exception as e:
+                print("  fotos para rotoscopia no disponibles:", str(e)[:160])
         if look == "real" or fmt.get("fondo") == "foto":   # real stadium photos, a new angle per scene
             try:
                 import goldglitch_real as RL

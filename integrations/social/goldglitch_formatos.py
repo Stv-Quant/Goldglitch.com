@@ -1,4 +1,4 @@
-"""EGG · biblioteca de formatos de video (46), para que ningún video se parezca al anterior.
+"""EGG · biblioteca de formatos de video (69), para que ningún video se parezca al anterior.
 
 Cada formato = un motor visual + sus parámetros + un brief para el agente que escribe el guion:
   clickbait   (motor pop)     el principal: titulares que obligan a mirar, conteos, mito/realidad, "espera al final"
@@ -44,6 +44,8 @@ FAMILIAS = {
                 "(la mascota) presenta. Frases con ritmo y humor sano."),
     "realista": ("REALISTA", 2.4, "serio y cinematográfico, sobre imágenes reales de estadios; frases con peso, "
                  "como un narrador de documental o una transmisión de TV."),
+    "animado": ("ANIMADO", 2.2, "100% animado, con el estilo de animación del formato (cada uno distinto); el dato del "
+                "día contado como un corto animado: personajes que reaccionan, frases cortas con ritmo."),
     "senal": ("SEÑAL", 1.0, "el estilo de la landing: polvo dorado que pasa de ruido a dato; ritmo pausado, una idea "
               "por escena."),
 }
@@ -140,6 +142,30 @@ FORMATOS = [
       estilo="deporte", grade="teal"),
     F("real_previa", "realista", "real", "La previa del partido como tráiler: tensión, cifras, cuenta regresiva.", 1.2,
       estilo="cine", grade="calido"),
+    # ---------------- 100% animados (motor arte): 23 técnicas de animación ----------------
+    F("arte_flash", "animado", "arte", "Animación Flash de los 2000: limitada, vectorial, con humor de internet viejo.", estilo="flash"),
+    F("arte_stopmotion", "animado", "arte", "Stop motion de objetos sobre la mesa, cuadro a cuadro.", estilo="stopmotion"),
+    F("arte_plastilina", "animado", "arte", "Plastilina animada: tierno, táctil, el dato moldeado.", estilo="plastilina"),
+    F("arte_recortes", "animado", "arte", "Recortes de papel, movimientos bruscos y humor ácido (estilo serie de recortes).", estilo="recortes"),
+    F("arte_manguera", "animado", "arte", "Cartoon de los años 30 (rubber hose): blanco y negro sepia, todo rebota.", estilo="manguera"),
+    F("arte_squiggle", "animado", "arte", "Líneas que tiemblan (squigglevision): conversación nerviosa y graciosa.", estilo="squiggle"),
+    F("arte_trapo", "animado", "arte", "Física de muñeco de trapo: el dato golpea y el muñeco sale volando.", estilo="trapo"),
+    F("arte_cel", "animado", "arte", "Cel shading tipo anime/cómic plano: dramático, líneas de velocidad.", 1.2, estilo="cel"),
+    F("arte_pixel", "animado", "arte", "Pixel art 8/16-bit: el dato como un videojuego retro (nivel, puntaje, jefe final).", 1.2, estilo="pixel"),
+    F("arte_lowpoly", "animado", "arte", "Low poly estilo PlayStation 1: nostalgia gamer, polígonos que tiemblan.", estilo="lowpoly"),
+    F("arte_voxel", "animado", "arte", "Voxel art de cubos 3D: el número construido bloque por bloque.", estilo="voxel"),
+    F("arte_roto", "animado", "arte", "Rotoscopia: el estadio real calcado a línea, como un cómic vivo.", estilo="roto"),
+    F("arte_papel", "animado", "arte", "Papercraft / origami: maqueta de papel doblado, cálida y artesanal.", estilo="papel"),
+    F("arte_marioneta", "animado", "arte", "Teatro de marionetas articuladas: el presentador cuelga de hilos.", estilo="marioneta"),
+    F("arte_libreta", "animado", "arte", "Libreta animada (flipbook) en un cuaderno, a lápiz.", estilo="libreta"),
+    F("arte_tiza", "animado", "arte", "Pizarra con tiza: la clase del profe de estadística.", 1.1, estilo="tiza"),
+    F("arte_vhs", "animado", "arte", "Cinta VHS dañada: archivo secreto de los 90.", 1.1, estilo="vhs"),
+    F("arte_palitos", "animado", "arte", "Muñecos de palitos peleando el dato (estilo animaciones de palitos).", 1.1, estilo="palitos"),
+    F("arte_sombras", "animado", "arte", "Teatro de sombras chinescas: misterio, una leyenda contada con datos.", estilo="sombras"),
+    F("arte_ascii", "animado", "arte", "Animación hecha con caracteres de texto: modo hacker.", estilo="ascii"),
+    F("arte_dither", "animado", "arte", "Trama de puntos monocromática, paleta mínima: estilo Mac de 1984.", estilo="dither"),
+    F("arte_capas", "animado", "arte", "2.5D parallax ilustrado: capas planas de paisaje que se mueven a distintas velocidades.", estilo="capas"),
+    F("arte_garabato", "animado", "arte", "Garabato a propósito mal dibujado (estilo MS Paint): humor absurdo.", 1.1, estilo="garabato"),
     # ---------------- señal ----------------
     F("senal", "senal", "senal", "Partículas doradas: de ruido a dato."),
 ]
