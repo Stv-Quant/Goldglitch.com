@@ -124,7 +124,7 @@ const extra=kind==='boom'?[...Array(10)].map((_,i)=>{const a=-Math.PI*(0.1+0.8*i
 face.innerHTML="<circle r='82' fill='#ffcc33' stroke='#000' stroke-width='8'/>"+(kind==='shock'?"<path d='M-70 -50 q-6 -20 10 -30' stroke='#000' stroke-width='6' fill='none'/>":"")+eyes+mouth+extra;
 const fpos=first?{r:40,t:1560}:(SC[0]%2?{l:40,t:1500}:{r:40,t:1500});
 if(fpos.r!=null)face.style.right=fpos.r+'px';else face.style.left=fpos.l+'px';face.style.top=fpos.t+'px';
-const showFace=F.cara!=='ninguna'&&first;   // reaction faces only on the hook: the rest is dataif(!showFace)face.style.display='none';
+const showFace=F.cara!=='ninguna'&&first;if(!showFace)face.style.display='none';
 // sticker
 const stk=$('pp-stk'),sk=F.sticker||['ojos','fuego','rayo'][SC[0]%3];
 stk.innerHTML=sk==='ojos'?"<ellipse cx='-38' cy='0' rx='34' ry='46' fill='#fff' stroke='#000' stroke-width='7'/><ellipse cx='38' cy='0' rx='34' ry='46' fill='#fff' stroke='#000' stroke-width='7'/><circle class='e1' cx='-30' cy='6' r='16'/><circle class='e2' cx='46' cy='6' r='16'/>":
