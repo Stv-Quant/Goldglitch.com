@@ -86,17 +86,18 @@ def data_uri(path: str | None) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
-def fondos(fmt: dict, n: int, key: str) -> list[str]:
-    """One real background per scene for this video: same place, the camera turns around the stadium."""
+def vistas(fmt: dict, n: int, key: str) -> list[str | None]:
+    """One real photo per scene for this video (paths): same place, the camera turns around the stadium."""
     pool = fmt.get("hdris") or HDRIS[fmt.get("luz", "dia")]
     h = int(hashlib.md5(key.encode()).hexdigest()[:8], 16)
     name = pool[h % len(pool)]
     base = h % 360
-    out = []
-    for i in range(n):
-        yaw = (base + i * (47 + h % 31)) % 360
-        out.append(data_uri(vista(name, yaw, pitch=-6 + (i % 3) * 4, fov=80 if i % 2 else 72)))
-    return out
+    return [vista(name, (base + i * (47 + h % 31)) % 360, pitch=-14 + (i % 3) * 5, fov=70 if i % 2 else 62)
+            for i in range(n)]
+
+
+def fondos(fmt: dict, n: int, key: str) -> list[str]:
+    return [data_uri(p) for p in vistas(fmt, n, key)]
 
 
 REAL = r"""
@@ -154,7 +155,7 @@ root.innerHTML="<div class='rl-ph'></div><div class='rl-grade'></div><canvas cla
  "<div class='rl-slab'></div><div class='rl-kick'></div><div class='rl-big'></div><div class='rl-small'></div><div class='rl-cap'></div>"+
  "<canvas class='rl-grain' width='540' height='960'></canvas><div class='rl-bars' style='top:0'></div><div class='rl-bars' style='bottom:0'></div><div class='rl-brand'></div>";
 const $=c=>root.querySelector('.'+c);
-const ph=$('rl-ph');if(M.foto)ph.style.backgroundImage='url('+M.foto+')';else ph.style.background='radial-gradient(#334,#000)';
+const ph=$('rl-ph');if(M.bg){ph.style.display='none';document.documentElement.style.background='transparent';document.body.style.setProperty('background','transparent','important')}else if(M.foto)ph.style.backgroundImage='url('+M.foto+')';else ph.style.background='radial-gradient(#334,#000)';
 const G={teal:['contrast(1.12) saturate(1.05)','linear-gradient(180deg,rgba(0,40,60,.35),rgba(255,120,40,.12) 60%,rgba(0,0,0,.65))'],
  calido:['contrast(1.05) saturate(1.1) sepia(.18)','linear-gradient(180deg,rgba(60,30,0,.25),rgba(0,0,0,.6))'],
  frio:['contrast(1.1) saturate(.85) hue-rotate(-8deg)','linear-gradient(180deg,rgba(0,30,70,.35),rgba(0,0,0,.7))'],
@@ -185,7 +186,7 @@ const cap=$('rl-cap'),capEnd=0.12+vd+0.35;if(st==='noticia')cap.style.top='1080p
 const dir=SC[0]%2?1:-1;
 window.__real=function(t,T){
  const k=t/Math.max(T,1),push=1.0+0.07*EO(k);
- ph.style.transform='translate('+(dir*-50*EO(k))+'px,'+(-30*EO(k))+'px) scale('+push+')';
+ if(!M.bg)ph.style.transform='translate('+(dir*-50*EO(k))+'px,'+(-30*EO(k))+'px) scale('+push+')';
  // light leak drifting
  const lk=$('rl-leak');lk.style.left=(-500+Math.sin(t*0.35+SC[0])*500)+'px';lk.style.top=(-600+Math.cos(t*0.27)*300)+'px';
  lk.style.background='radial-gradient(circle,'+(st==='cine'?'rgba(255,150,60,.30)':'rgba(255,220,160,.20)')+',transparent 60%)';
