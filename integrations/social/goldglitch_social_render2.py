@@ -1034,6 +1034,23 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
         f.append((reel_frame("EL MÁS FUERTE", "de hoy", kicker="Ranking",
                              bars=[(f"{r['home']}–{r['away']}"[:30], float(r["p"]), pcolor(float(r["p"]))) for r in rows]), 2.6, "punch",
                   f"El más fuerte del día: {best['home']} contra {best['away']}, con {_say_pct(float(best['p']))}."))
+    elif kind == "rachas" and rows:
+        top = rows[-1]
+        f.append((reel_frame(hook or "RACHAS QUE NADIE VE", strip_emoji(tx.get("reel_sub") or "") or "equipos que juegan HOY · la más loca va al final",
+                             host="shock", kicker="Rachas de hoy"), 2.2, "punch", tx.get("voz_hook") or hook or "Rachas que casi nadie ve, de equipos que juegan hoy."))
+        for i, r in enumerate(rows):
+            acc = ACCENT.get(r.get("league"), "#d4af37")
+            bad = r.get("mala")
+            when = when_fn(r) if r.get("kickoffAt") else "hoy"
+            big = f"{r['n']} DE {r['ventana']}" if r["tipo"] in ("over", "ambos") else (f"{r['n']} GOLES" if r["tipo"] == "goleador" else f"{r['n']} SEGUIDOS")
+            if r is top and i == len(rows) - 1:
+                f.append(countdown_frame("la racha más loca"))
+            f.append((reel_frame(big, f"{r['equipo']}: {r['texto']}", color="#ff4d6d" if bad else "#00f0a0", accent=acc, top=r.get("league"),
+                                 kicker=("Mala racha" if bad else "Racha") + f" · {r['equipo']}", badge_names=(r["equipo"], r["rival"]), tilt=6),
+                      2.8, "shake" if bad else "punch",
+                      f"{r['equipo']}: {r['texto']}. Hoy juega contra {r['rival']}, {when}."))
+        f.append((reel_frame("¿SIGUE HOY?", f"{top['equipo']} vs {top['rival']}", kicker="Tu turno", color="#d4af37"), 2.2, "punch",
+                  f"¿La racha de {top['equipo']} sigue hoy? Comenta qué crees."))
     elif kind == "resultados" and rows:
         won = sum(r["status"] == "won" for r in rows)
         f.append((reel_frame(hook or "¿CÓMO LE FUE AL MODELO?", "aciertos y fallos, sin filtro", kicker="Resultados"), 2.2, "punch",

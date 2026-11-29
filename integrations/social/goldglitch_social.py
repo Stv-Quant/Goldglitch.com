@@ -343,6 +343,12 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     strong = [r for r in picks if float(r.get("p") or 0) >= ANCHOR_P]
     picks = strong or picks                       # videos show 85%+ picks whenever there are any
     anchor = anchor_pick(facts, now, soon, shown, tag)
+    try:                                   # real streaks of today's teams (local SQPC history)
+        import goldglitch_rachas as RA
+        rachas = facts.get("rachas") or RA.compute(fresh or facts.get("upcoming") or [])
+    except Exception as e:
+        log(f"  rachas no disponibles: {e}")
+        rachas = []
     today_res = [r for r in facts.get("results") or [] if same_day(r, now)]      # tonight: only today's matches
     res = sorted([r for r in today_res if V.top_league(r.get("league"))],
                  key=lambda r: (r["status"] != "won", -r["p"])) or sorted(today_res, key=lambda r: (r["status"] != "won", -r["p"]))
@@ -351,6 +357,9 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         if lg:
             r["_tag"] = lg[1]
     reel_of = "resultados" if (t == "reel" and (post.get("topic") or "").lower().startswith("result")) else ("picks_dia" if t == "reel" else t)
+    _topic = (post.get("topic") or "").lower()
+    if t == "reel" and rachas and ("racha" in _topic or (not _topic and int(hashlib.md5(tag.encode()).hexdigest()[:4], 16) % 5 < 2)):
+        reel_of = "rachas"
     if reel_of == "resultados":
         mine = shown_results(st, today_res)
         if mine == []:
@@ -375,6 +384,17 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         reel_of = "nba"
         data = {"picks": [{k: r[k] for k in ("league", "home", "away", "label", "p")} | {"cuando": when(r["kickoffAt"], now)} for r in rows],
                 "historial": facts["record"], "deporte": "NBA (baloncesto)" if rows[0].get("sport") == "basketball" else "NHL"}
+    elif reel_of == "rachas":              # good and bad streaks of the teams that play today
+        teams, rows = set(), []
+        for x in sorted(rachas, key=lambda x: (not x["mala"], -x["n"])) [:1] + rachas:
+            if x["equipo"] not in teams and len(rows) < 4:
+                rows.append(x)
+                teams.add(x["equipo"])
+        rows = sorted(rows, key=lambda x: x["n"])          # the biggest streak last: payoff of the open loop
+        data = {"rachas": [{k: x[k] for k in ("equipo", "rival", "league", "texto", "tipo", "mala")} | {"cuando": when(x["kickoffAt"], now)}
+                           for x in rows], "historial": facts["record"],
+                "enfoque": "REEL DE RACHAS: rachas REALES (buenas y malas) de equipos que juegan hoy; el gancho sale de la "
+                           "racha más sorprendente; cierra preguntando si la racha sigue hoy. Usa los textos tal cual."}
     elif reel_of == "picks_dia":
         rows = picks
         data = {"picks": [{k: r[k] for k in ("league", "home", "away", "label", "p")} | {"cuando": when(r["kickoffAt"], now)} for r in rows],
@@ -414,6 +434,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         if not rows:
             raise SkipPiece("no quedan partidos de hoy de ligas top sin mostrar (los de mañana se publican mañana)"
                             if reel_of == "picks_dia" else "no hay partidos de ligas top para esta pieza")
+    if rachas and reel_of != "rachas":      # every piece can lean on a real streak of today's teams
+        data["rachas_del_dia"] = [f"{x['equipo']}: {x['texto']} (hoy vs {x['rival']}, {x['league']})" for x in rachas[:6]]
     data["ahora"] = now.strftime("%Y-%m-%d %H:%M (hora de Colombia)")
     try:          # real search phrases (YouTube/Google autocomplete) for natural SEO
         seeds = ([f"{r['home']} vs {r['away']}" for r in rows[:2]] + list(dict.fromkeys(f"pronósticos {r['league']}" for r in rows[:3]))
@@ -479,7 +501,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
             tx["meme_formato"], tx["meme"] = "tweet", {"texto": (tx.get("meme") or {}).get("reaccion") or tx.get("cover_title", "")}
         feed = R.render([V.meme(tx.get("meme_formato") or "", tx.get("meme") or {}, 1080, 1350)], 1080, 1350, f"{tag}_feed")
         video = V.reel_video(V.reel_script("meme", [], tx, wfn), f"{tag}_reel")
-        return {"feed": feed, "story": None, "video": video, "reel": False, "texts": tx, "shown": []}
+        return {"feed": feed, "story": None, "video": video, "reel": False, "texts": tx, "shown": []}   # memes stay images
 
     def slides(w: int, h: int) -> list[str]:
         if t == "resultados":
@@ -516,10 +538,15 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     # TikTok gets the same piece as a fast reel
     video = V.reel_video(V.reel_script(reel_of if reel_of in ("picks_dia", "resultados", "nba") else "texto", rows, tx, wfn,
                                        facts.get("record")), f"{tag}_reel")
-    return {"feed": feed, "story": None, "video": video, "reel": False, "texts": tx, "shown": shown_keys, "shown_rows": shown_rows}
+    return {"feed": feed, "story": None, "video": video, "reel": _as_reel(t, video), "texts": tx, "shown": shown_keys, "shown_rows": shown_rows}
 
 
 ANCHOR_P = float(os.environ.get("REDES_ANCLA_P", "0.85"))
+
+
+def _as_reel(t: str, video: str | None) -> bool:
+    """Instagram and Facebook get the video (reel) instead of the image carousel for almost every piece."""
+    return bool(video) and os.environ.get("REDES_TODO_REEL", "1") != "0" and t not in ("meme", "pregunta")
 FOMO_SHARE = {"tiktok": 0.7}        # TikTok: mostly curiosity pieces; elsewhere 35 %
 
 
@@ -1005,6 +1032,13 @@ def _tick(dry: bool) -> None:
         new = [p for p in G.fill_per_network(G.plan_for(today) or [], today) if p["time"] > now.strftime("%H:%M")]
         st["plan"], st["plan_v"] = kept + new, G.plan_version(today)
         log("Plan actualizado por reunión extraordinaria: " + ", ".join(f"{p['time']} {p['type']}" for p in new))
+        save_json(STATE, st)
+
+    if st.get("day") == today and st.get("fill_v") != getattr(G, "FILL_V", 1):   # new daily minimums: top up today now
+        before = len(st.get("plan") or [])
+        st["plan"] = G.fill_per_network(st.get("plan") or [], today)
+        st["fill_v"] = getattr(G, "FILL_V", 1)
+        log(f"Plan de hoy reforzado: {len(st['plan']) - before} piezas nuevas (más reels en Instagram, Facebook y YouTube)")
         save_json(STATE, st)
 
     # 2) posts that are due
