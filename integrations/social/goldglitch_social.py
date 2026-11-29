@@ -504,6 +504,9 @@ LOOK_BRIEF = {   # one brand voice (a private members' data club), five rooms + 
     "senal": "SEÑAL (el estilo de la landing): polvo de partículas que pasa de ruido a dato; subtítulos palabra por "
              "palabra, ventana de terminal, sello y círculo a mano; ritmo pausado. Tono: una idea por escena, frases "
              "cortas que se leen al ritmo de la voz ('Ruido. Ruido. Y de pronto, un número.')",
+    "toon": "DIBUJO ANIMADO: colores planos y vivos, rayos de sol, el Pibe (la mascota de EGG, un balón con cara) que "
+            "reacciona y habla; letras que rebotan y globos de cómic. Tono: cercano, divertido y curioso, como contarle "
+            "algo increíble a un amigo; frases cortas con ritmo ('¿Te cuento algo loco? Mira esto.')",
     "club": "EL SALÓN DEL CLUB: negro y oro, sello de socio; tono de quien entra sin hacer fila: pocas palabras, "
             "seguras ('Esta noche el dato es uno solo.')",
     "stmoritz": "ST. MORITZ: crema, azul alpino y oro viejo, aire de temporada de invierno; tono sereno y elegante, "
