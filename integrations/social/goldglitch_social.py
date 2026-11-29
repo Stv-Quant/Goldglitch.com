@@ -417,7 +417,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     data["tema_ilustracion"] = scene_theme(post, tag)
     modo = piece_mode(post, tag)
     data["modo"] = modo
-    data["formato_visual"] = LOOK_BRIEF.get(choose_look(post, tag, st), "")
+    _lk = choose_look(post, tag, st)
+    data["formato_visual"] = LOOK_BRIEF.get(_lk) or _fmt_brief(_lk)
     if anchor:          # every piece revolves around one 85%+ stat of today
         x12 = {n: round(q * 100) for n, q, _ in V.x12_parts(anchor)}
         data["pick_ancla"] = ({k: anchor[k] for k in ("league", "home", "away", "p")} | {"cuando": when(anchor["kickoffAt"], now),
@@ -520,8 +521,27 @@ LOOK_BRIEF = {   # one brand voice (a private members' data club), five rooms + 
 }
 
 
+def _fmt_brief(fid: str) -> str:
+    try:
+        import goldglitch_formatos as FM
+        return FM.brief(fid)
+    except Exception:
+        return ""
+
+
 def choose_look(post: dict, tag: str, st: dict | None) -> str:
-    """Visual format of the video: rotates by piece and never repeats the last two used today."""
+    """Visual format of the video: one of the 40 formats (goldglitch_formatos), clickbait first, no repeats of the
+    last 12. Falls back to the old rotation if that module is missing."""
+    try:
+        import goldglitch_formatos as FM
+        if st is not None and st.get("_look_tag") == tag and st.get("_look") in FM.BY_ID:
+            return st["_look"]
+        fid = FM.elegir(st, tag)
+        if st is not None:
+            st["_look_tag"], st["_look"] = tag, fid
+        return fid
+    except ImportError:
+        pass
     if st is not None and st.get("_look_tag") == tag and st.get("_look") in V.LOOKS:
         return st["_look"]
     looks = list(V.LOOKS)
