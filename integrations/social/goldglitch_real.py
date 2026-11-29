@@ -195,6 +195,7 @@ window.__real=function(t,T){
  // rain
  rc.clearRect(0,0,W,H);if(drops.length){rc.strokeStyle='rgba(220,230,255,.35)';rc.lineWidth=2;rc.beginPath();
   drops.forEach(d=>{const y=(d.y+t*d.v)%2000-80,x=d.x+((d.y+t*d.v)/2000|0)*37%1080-y*0.12;rc.moveTo(x,y);rc.lineTo(x-d.l*0.12,y+d.l)});rc.stroke()}
+ if(window.__tick&&/\d/.test(bigT))big.textContent=window.__tick(bigT,(t-0.2)/0.85);
  // typography in
  const a=cl((t-0.2)/0.6),b=cl((t-0.55)/0.5),c=cl((t-0.05)/0.4);
  if(st==='cine'){big.style.opacity=E(a);big.style.letterSpacing=(0.24+0.18*(1-E(cl(t/3))))+'em';big.style.filter='blur('+(1-E(a))*14+'px)'}

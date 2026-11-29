@@ -707,7 +707,7 @@ def publish(post: dict, piece: dict, meta: Meta | None, tt: TikTok | None, dry: 
     if meta and getattr(meta, "fb", True) and piece.get("story") and hasattr(meta, "fb_story"):
         jobs.append(("facebook_historia", lambda: meta.fb_story(src(piece["story"]))))
     if tt:
-        jobs.append(("tiktok", lambda: tt.video(piece["video"], caption(tx, "tiktok"))))
+        jobs.append(("tiktok", lambda: tt.video(V.tiktok_copy(piece["video"]), caption(tx, "tiktok"))))
     if YT is not None and piece.get("video"):
         YT.audio_vibe = str(tx.get("audio_vibe") or "")[:60]
         from goldglitch_lenguaje import safe_text

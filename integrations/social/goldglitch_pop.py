@@ -101,7 +101,7 @@ const kick=$('pp-kick');kick.textContent=kickT;if(!kickT||first)kick.style.displ
 const big=$('pp-big');big.style.fontFamily=font;
 const ws=bigT.split(/\s+/);const keyIdx=ws.reduce((b,w,i)=>(/\d|%/.test(w)||w.length>ws[b].length)?i:b,0);
 big.innerHTML=ws.map((w,i)=>i===keyIdx&&ws.length>1?'<b>'+w.replace(/</g,'&lt;')+'</b>':w.replace(/</g,'&lt;')).join(' ');
-if(ws.length===1)big.style.color=isNum||isEnd?KC:'#fff';
+if(ws.length===1)big.style.color=isNum||isEnd?KC:'#fff';big.__html=big.innerHTML;
 const len=bigT.length,longest=Math.max(...ws.map(w=>w.length),1);let fs=len<=3?440:len<=6?300:len<=11?210:len<=18?160:120;fs=Math.min(fs,1000/(longest*0.52));big.style.fontSize=fs+'px';
 const by=layout==='mito'||layout==='antes'?300:(first?520:560);big.style.top=by+'px';
 const small=$('pp-small');small.textContent=smallT;if(!smallT)small.style.display='none';
@@ -162,6 +162,7 @@ window.__pop=function(t,T){
  {const k=cl((t-0.05)/0.35);ban.style.transform=(first?'translateX(-50%) ':'')+'rotate('+(-3+Math.sin(t*3)*1.2)+'deg) scale('+(k?0.3+0.7*BK(k):0)+')'}
  {const k=cl((t-0.1)/0.3);kick.style.transform='translateX(-50%) rotate(2deg) scale('+(k?0.3+0.7*BK(k):0)+')'}
  // big: slam in
+ if(isNum&&!isEnd&&window.__tick){if(t<1.0){big.textContent=window.__tick(bigT,(t-0.12)/0.8)}else if(!big.__done){big.__done=1;big.innerHTML=big.__html}}
  {const k=cl((t-0.12)/0.32);big.style.opacity=k>0?1:0;big.style.transform='scale('+(k<1?2.3-1.3*BK(k):1+0.02*Math.sin(t*5)+0.04*imp)+') rotate('+(-2+Math.sin(t*1.6)*1.2)+'deg)'}
  {const k=cl((t-0.55)/0.35);small.style.top=(by+big.offsetHeight+70)+'px';small.style.opacity=k;small.style.transform='rotate(-1.5deg) translateY('+(1-BK(k))*120+'px)'}
  badge.style.transform='rotate('+(-10+Math.sin(t*4)*4)+'deg) scale('+(0.2+0.8*BK(cl((t-0.2)/0.35)))+')';
@@ -256,6 +257,7 @@ window.__alerta=function(t,T){
  // pulsing red vignette + scanlines
  const p=0.35+0.25*Math.max(0,Math.sin(t*6));const vg=fx.createRadialGradient(540,900,500,540,900,1300);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,A);fx.globalAlpha=p;fx.fillStyle=vg;fx.fillRect(0,0,W,H);fx.globalAlpha=1;
  fx.fillStyle='rgba(0,0,0,.18)';for(let y=0;y<H;y+=6)fx.fillRect(0,y,W,2);
+ {const sp=big.firstChild;if(sp&&window.__tick&&/\d/.test(bigT))sp.textContent=window.__tick(bigT,(t-0.1)/0.8)}
  // glitch slices on entry
  const gl=t<0.35?1-t/0.35:imp*0.2;big.style.transform='translateX('+(Math.sin(t*90)*gl*30)+'px)';big.style.textShadow=(gl*14)+'px 0 rgba(0,255,255,.7),'+(-gl*14)+'px 0 rgba(255,0,60,.7)';
  big.style.clipPath=t<0.25?'inset(0 '+((1-t/0.25)*100)+'% 0 0)':'none';
