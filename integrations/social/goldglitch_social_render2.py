@@ -1174,7 +1174,7 @@ def beat(path: str, seconds: float, bpm: int = 148, cuts: list[tuple[float, str]
 
 TRANSITIONS = ["zoomin", "slideup", "smoothleft", "circleopen", "fadewhite", "slidedown", "radial", "smoothup"]
 LOOK: dict = {}
-LOOKS = ("senal",)        # the landing's particles: noise that turns into the number (karaoke, terminal, slow)
+LOOKS = ("senal", "toon")        # toon: cartoon with the Pibe mascot · the landing's particles: noise that turns into the number (karaoke, terminal, slow)
 LOOK_TRANSITIONS = {
     "diario": ["slideleft", "wipeleft", "slideup", "wiperight"], "cuaderno": ["slideup", "wipeup", "slidedown", "smoothleft"],
     "trapo": ["squeezeh", "wipeleft", "slideright", "squeezev"], "cartel": ["hlslice", "vuslice", "slideleft", "zoomin"],
@@ -1182,6 +1182,7 @@ LOOK_TRANSITIONS = {
     "club": ["fade", "smoothup", "fadeblack", "smoothleft"], "stmoritz": ["fade", "smoothdown", "fadewhite", "smoothright"],
     "esmeralda": ["fade", "circleopen", "smoothup", "fadeblack"], "bbc": ["zoomin", "smoothleft", "fade", "squeezev"],
     "noche": ["fadeblack", "smoothup", "fade", "smoothleft"],
+    "toon": ["circleopen", "radial", "zoomin", "slideup"],
     "terminal": ["pixelize", "slideup", "smoothleft", "zoomin"], "marcador": ["wipeleft", "slideup", "wiperight", "zoomin"],
     "ultima_hora": ["slideleft", "fadewhite", "slideright", "squeezev"], "neon": ["hlslice", "vrslice", "pixelize", "radial"],
     "editorial": ["fade", "smoothup", "fadeblack", "smoothleft"], "tablero": ["wipeup", "circleopen", "wipedown", "smoothright"],
@@ -1303,6 +1304,66 @@ def reel_video(frames: list[tuple[str, float, str]], name: str) -> str:
     return _assemble(inputs, parts, durs, frames, voice, name, T, len(imgs))
 
 
+_WHISPER: dict = {}
+
+
+def word_times(path: str, say: str) -> list[float] | None:
+    """When each word of `say` starts in the voice file (s). Real times from Whisper (faster-whisper, if installed),
+    else from the audio itself: words are spread over the voiced parts only, so pauses never make captions drift."""
+    words = (say or "").split()
+    if not words or not path or not os.path.exists(path):
+        return None
+    try:
+        import wave as _wave
+        import numpy as np
+        with _wave.open(path) as w:
+            sr, sw, ch = w.getframerate(), w.getsampwidth(), w.getnchannels()
+            x = np.frombuffer(w.readframes(w.getnframes()), {2: np.int16, 4: np.int32}[sw]).astype(np.float32)
+        x = x.reshape(-1, ch).mean(1) / (2 ** (8 * sw - 1))
+    except Exception:
+        return None
+    norm = lambda t: re.sub(r"[^a-z0-9ñ]", "", t.lower().translate(str.maketrans("áéíóúü", "aeiouu")))
+    if os.environ.get("REDES_WHISPER", "1") != "0":
+        try:
+            from faster_whisper import WhisperModel
+            from scipy.signal import resample_poly
+            if "m" not in _WHISPER:
+                _WHISPER["m"] = WhisperModel(os.environ.get("REDES_WHISPER_MODELO", "base"), device="cpu", compute_type="int8")
+            y = resample_poly(x, 16000, sr).astype(np.float32)
+            segs, _ = _WHISPER["m"].transcribe(y, language="es", word_timestamps=True)
+            hw = [(norm(wd.word), wd.start) for sg in segs for wd in (sg.words or []) if norm(wd.word)]
+            if hw:
+                import difflib
+                a = [norm(w) for w in words]
+                out: list[float | None] = [None] * len(words)
+                for blk in difflib.SequenceMatcher(None, a, [h[0] for h in hw], autojunk=False).get_matching_blocks():
+                    for k in range(blk.size):
+                        out[blk.a + k] = hw[blk.b + k][1]
+                known = [(i, v) for i, v in enumerate(out) if v is not None]
+                if len(known) >= max(2, len(words) // 3):
+                    for i in range(len(out)):
+                        if out[i] is None:
+                            lo = max((k for k in known if k[0] < i), default=(-1, max(0.0, known[0][1] - 0.3)))
+                            hi = min((k for k in known if k[0] > i), default=(len(out), len(x) / sr))
+                            out[i] = lo[1] + (hi[1] - lo[1]) * (i - lo[0]) / max(hi[0] - lo[0], 1)
+                    return [round(max(0.0, v - 0.04), 3) for v in out]
+        except Exception:
+            pass
+    hop = int(0.01 * sr)
+    env = np.sqrt(np.convolve(x[: len(x) // hop * hop].reshape(-1, hop).__pow__(2).mean(1), np.ones(5) / 5, "same"))
+    voiced = env > max(env.max() * 0.06, 1e-4)
+    if voiced.sum() < 5:
+        return None
+    cum = np.cumsum(voiced) / voiced.sum()                       # fraction of speech done at each 10 ms
+    wl = [len(w) + 1 + (6 if re.search(r"[.!?:;…]$", w) else 2 if w.endswith(",") else 0) for w in words]
+    pos, acc, tot = [], 0, sum(wl)
+    for v in wl:
+        pos.append(acc / tot)
+        acc += v
+    idx = np.searchsorted(cum, pos)
+    return [round(float(i) * 0.01, 3) for i in idx]
+
+
 def _motion_video(frames, lens, voice, name, M, T) -> str:
     """Animated scenes (goldglitch_motion) joined by editor-grade cuts (goldglitch_cuts): zoom-through, whip pans,
     spin, drop, slices and gold light leaks, each on a speed ramp, cut on the beat. Falls back to xfade."""
@@ -1313,6 +1374,11 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     tidy = lambda x: re.sub(r"\.{2,}", ".", re.sub(r"\b([ap])\. ?m\.", lambda m: m.group(1).upper() + "M", x))
     meta = [{"say": tidy(clean(strip_emoji(f[3] or "").strip())), "vd": (voice[i][1] if voice[i] else read_secs(f[3])),
              "voz": bool(voice[i])} for i, f in enumerate(frames)]
+    for i, m in enumerate(meta):                          # captions on the real timing of each word
+        if voice[i] and m["say"]:
+            wt = word_times(voice[i][0], m["say"])
+            if wt:
+                m["wt"] = wt
     if look in getattr(M, "SIG_LOOKS", ()) and frames and meta and meta[0]["say"]:
         bg = hook_clip(meta[0]["say"], frames, lens[0], name)       # the hook over a 3D scene, when Blender is installed
         if bg:

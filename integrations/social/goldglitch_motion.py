@@ -159,7 +159,7 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
     eng = (ctx + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
-           + (SIGNAL if look in SIG_LOOKS else ""))
+           + (SIGNAL if look in SIG_LOOKS else "") + (_toon().TOON if look in _toon().TOON_LOOKS else ""))
     return html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng
 
 
@@ -173,7 +173,7 @@ def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "termi
     fps = fps_for(look)
     n = max(2, int(round(seconds * fps)))
     for i in range(n):
-        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f})")
+        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f})")
         if meta and meta.get("bg"):          # over a 3D clip: keep the page transparent, composite later in ffmpeg
             pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.png"), type="png", omit_background=True)
         else:
@@ -197,6 +197,11 @@ def render_scenes(htmls: list[str], seconds: list[float], base_dir: str, look: s
             dirs.append(d)
         b.close()
     return dirs
+
+
+def _toon():
+    import goldglitch_toon
+    return goldglitch_toon
 
 
 def fps_for(look: str) -> int:
@@ -591,7 +596,7 @@ function sample(){
 // karaoke: the line said in this scene, word by word, in chunks of up to 3 words
 const cap=document.createElement('div');cap.className='sg-cap';document.body.appendChild(cap);
 const say=(M.say||'').replace(/\s+/g,' ').trim(),vd=+M.vd||0,wordsS=say?say.split(' '):[];
-const wl=w=>w.length+1+(/[.!?:;…]$/.test(w)?9:/,$/.test(w)?3:0);const tot=wordsS.reduce((a,w)=>a+wl(w),0)||1;let acc=0;const wt=wordsS.map(w=>{const t=0.12+vd*(acc/tot);acc+=wl(w);return t});
+const wl=w=>w.length+1+(/[.!?:;…]$/.test(w)?9:/,$/.test(w)?3:0);const tot=wordsS.reduce((a,w)=>a+wl(w),0)||1;let acc=0;const wt=(Array.isArray(M.wt)&&M.wt.length===wordsS.length)?M.wt.map(x=>0.12+x):wordsS.map(w=>{const t=0.12+vd*(acc/tot);acc+=wl(w);return t});
 const chunks=[];{let c=[];wordsS.forEach((w,i)=>{c.push(i);const nx=wordsS[i+1]||'';if(c.length===2||(w.length>3&&/[.,;:!?…]$/.test(w))||(c.length===1&&(w.length+nx.length)>13)){chunks.push(c);c=[]}});if(c.length)chunks.push(c);for(let k=chunks.length-1;k>0;k--)if(chunks[k].length===1&&chunks[k-1].length<4){chunks[k-1]=chunks[k-1].concat(chunks[k]);chunks.splice(k,1)}}
 const capEnd=0.12+vd+0.45;
 // terminal window around the stage, with a typed command
