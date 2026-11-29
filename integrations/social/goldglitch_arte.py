@@ -205,7 +205,8 @@ function drawText(t,k){
   g.save();g.translate(540,330);g.rotate(ST==='garabato'?-.08:(ST==='recortes'||ST==='stopmotion')?(hr(1,k)-.5)*.08:-.03);
   g.fillStyle=C.acc;if(ST!=='tiza'&&ST!=='sombras'&&ST!=='ascii')g.fillRect(-w/2-26,-ks*.75,w+52,ks*1.4);g.fillStyle=ST==='tiza'?C.acc:(ST==='dither'?'#e8e2d0':C.ink);g.textAlign='center';g.textBaseline='middle';g.fillText(kickT.toUpperCase(),0,0);g.restore();g.globalAlpha=1}
  // big
- const up=ST==='libreta'||ST==='garabato'||ST==='tiza'?bigT:bigT.toUpperCase();
+ const up0=ST==='libreta'||ST==='garabato'||ST==='tiza'?bigT:bigT.toUpperCase();
+ const up=(window.__tick&&ST!=='voxel'&&!M.still&&/\d/.test(up0))?window.__tick(up0,(t-0.25)/0.8):up0;
  const maxS=bigT.length<=4?(ST==='pixel'?200:400):(ST==='pixel'?110:250);let s=fit(up,mw,maxS,font);let lines=[up];
  if(s<130&&up.includes(' ')){s=Math.min(maxS,fit(up.split(' ').reduce((a,b)=>a.length>b.length?a:b),mw,maxS,font));lines=wrap(up,mw,font,s)}
  const y0=820-(lines.length-1)*s*.5;

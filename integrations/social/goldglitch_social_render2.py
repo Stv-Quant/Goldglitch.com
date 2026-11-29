@@ -1530,4 +1530,38 @@ def _assemble(inputs, parts, durs, frames, voice, name, T, count, concat: list[s
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("ffmpeg: " + r.stderr[-600:])
+    try:                                   # TikTok copy: voice only (TikTok's trending audio is the music there)
+        _voice_only(ff, out, starts, voice, total)
+    except Exception as e:
+        print("  copia para TikTok (solo voz) no disponible:", str(e)[:200])
     return out
+
+
+def tiktok_copy(video: str) -> str:
+    """The voice-only version of a video for TikTok, when it exists (else the normal video)."""
+    p = (video or "").replace(".mp4", "_tiktok.mp4")
+    return p if video and os.path.exists(p) else video
+
+
+def _voice_only(ff: str, out: str, starts, voice, total: float) -> str:
+    """Same video, audio = only the narration (no own music, no SFX)."""
+    dst = out.replace(".mp4", "_tiktok.mp4")
+    a_in, parts, mix, k = [], [], [], 1
+    for (st, _), v in zip(starts, voice):
+        if v:
+            a_in += ["-i", v[0]]
+            ms = int((st + 0.12) * 1000)
+            parts.append(f"[{k}:a]aresample=44100,aformat=channel_layouts=stereo,adelay={ms}|{ms},volume=1.6[v{k}]")
+            mix.append(f"[v{k}]")
+            k += 1
+    if not mix:                            # no narration: silent track (TikTok adds the trending sound)
+        cmd = [ff, "-y", "-i", out, "-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=44100:cl=stereo",
+               "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", dst]
+    else:
+        parts.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=longest:normalize=0,apad[aout]")
+        cmd = [ff, "-y", "-i", out, *a_in, "-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]",
+               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", dst]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr[-300:])
+    return dst

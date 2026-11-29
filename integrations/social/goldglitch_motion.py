@@ -158,8 +158,9 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
     ctx = (f"<script>window.__look={look!r};window.__scene=[{scene[0]},{scene[1]}];"
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
-    eng = (ctx + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
-           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look))
+    import goldglitch_dopamina as _D
+    eng = (ctx + _D.TICK + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
+           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.DOPA)
     return html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng
 
 
@@ -173,7 +174,7 @@ def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "termi
     fps = fps_for(look)
     n = max(2, int(round(seconds * fps)))
     for i in range(n):
-        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f});window.__pop&&window.__pop({i / fps:.4f},{seconds:.4f});window.__alerta&&window.__alerta({i / fps:.4f},{seconds:.4f});window.__real&&window.__real({i / fps:.4f},{seconds:.4f});window.__arte&&window.__arte({i / fps:.4f},{seconds:.4f})")
+        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f});window.__pop&&window.__pop({i / fps:.4f},{seconds:.4f});window.__alerta&&window.__alerta({i / fps:.4f},{seconds:.4f});window.__real&&window.__real({i / fps:.4f},{seconds:.4f});window.__arte&&window.__arte({i / fps:.4f},{seconds:.4f});window.__dopa&&window.__dopa({i / fps:.4f},{seconds:.4f})")
         if meta and meta.get("bg"):          # over a 3D clip: keep the page transparent, composite later in ffmpeg
             pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.png"), type="png", omit_background=True)
         else:
