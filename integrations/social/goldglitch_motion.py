@@ -159,7 +159,7 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
     eng = (ctx + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
-           + (SIGNAL if look in SIG_LOOKS else "") + (_toon().TOON if look in _toon().TOON_LOOKS else ""))
+           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look))
     return html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng
 
 
@@ -173,7 +173,7 @@ def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "termi
     fps = fps_for(look)
     n = max(2, int(round(seconds * fps)))
     for i in range(n):
-        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f})")
+        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f});window.__pop&&window.__pop({i / fps:.4f},{seconds:.4f});window.__alerta&&window.__alerta({i / fps:.4f},{seconds:.4f});window.__real&&window.__real({i / fps:.4f},{seconds:.4f})")
         if meta and meta.get("bg"):          # over a 3D clip: keep the page transparent, composite later in ffmpeg
             pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.png"), type="png", omit_background=True)
         else:
@@ -202,6 +202,19 @@ def render_scenes(htmls: list[str], seconds: list[float], base_dir: str, look: s
 def _toon():
     import goldglitch_toon
     return goldglitch_toon
+
+
+def _extra_engine(look: str) -> str:
+    """The newer engines (one layer each, fed by meta.fmt): toon (cartoon), pop (clickbait), alerta, real (photo)."""
+    if look == "toon":
+        return _toon().TOON
+    if look in ("pop", "alerta"):
+        import goldglitch_pop as P
+        return P.POP if look == "pop" else P.ALERTA
+    if look == "real":
+        import goldglitch_real as RL
+        return RL.REAL
+    return ""
 
 
 def fps_for(look: str) -> int:

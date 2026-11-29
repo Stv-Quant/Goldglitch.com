@@ -16,7 +16,7 @@ TOON_LOOKS = ("toon",)
 
 TOON = r"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@700;800&display=block');
+@import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Bangers&family=Baloo+2:wght@700;800&family=Fredoka:wght@600;700&display=block');
 body.tn{background:#000!important}
 body.tn>*:not(.tn){visibility:hidden!important}
 .tn{position:fixed;inset:0;overflow:hidden;z-index:50;visibility:visible}
@@ -49,7 +49,7 @@ body.tn>*:not(.tn){visibility:hidden!important}
 </style>
 <script>
 (function(){
-const M=window.__meta||{},SC=window.__scene||[0,1],W=1080,H=1920;
+const M=window.__meta||{},F=M.fmt||{},SC=window.__scene||[0,1],W=1080,H=1920;
 document.body.classList.add('tn');
 const cl=x=>Math.min(1,Math.max(0,x)),E=x=>{x=cl(x);return 1-Math.pow(1-x,3)};
 const BK=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};          // back-out: overshoot
@@ -57,7 +57,7 @@ const EL=x=>{x=cl(x);return x===0?0:x===1?1:Math.pow(2,-9*x)*Math.sin((x*10-0.75
 let seed=(SC[0]+1)*9301+((M.say||'').length*49297)%233280;const R=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
 const PAL=[["#2ec4f1","#1b98e0","#ffd23f"],["#ff5d5d","#e23b3b","#ffe14d"],["#ffd23f","#ffb400","#ff4d6d"],["#5be3a0","#22b573","#ffd23f"],
  ["#9b6bff","#6c3dff","#5be3ff"],["#ff8a3d","#ff6a00","#fff07a"],["#ff6fb5","#e0408f","#ffe14d"],["#3dd6d0","#14a3a8","#ff5d5d"]];
-const pal=PAL[(SC[0]*3+((M.say||'').length))%PAL.length];
+const PSET=F.pals||[0,1,2,3,4,5,6,7];const pal=F.oscuro?["#1b1036","#07040f",["#ffd23f","#5be3ff","#ff4d6d"][SC[0]%3]]:PAL[PSET[(SC[0]*3+((M.say||'').length))%PSET.length]];
 const q=s=>document.querySelector('[data-m='+s+']');
 const bigT=((q('big')||{}).textContent||'').trim(),smallT=((q('small')||{}).textContent||'').trim(),kickT=((q('kick')||{}).textContent||'').trim();
 const isNum=/\d|\?|%/.test(bigT),isEnd=/GRATIS/i.test(bigT),isQ=/^\s*[¿?]/.test(bigT);
@@ -68,7 +68,10 @@ root.innerHTML="<div class='tn-bg'></div><div class='tn-rays'></div><div class='
  "<svg class='tn-pibe' viewBox='-260 -300 520 520'></svg><div class='tn-url'>easygoldglitch.com</div><div class='tn-iris'></div>";
 const $=c=>root.querySelector('.'+c);
 $('tn-bg').style.background='radial-gradient(ellipse at 50% 38%,'+pal[0]+','+pal[1]+')';
-$('tn-rays').style.background='repeating-conic-gradient(rgba(255,255,255,.22) 0 9deg,transparent 9deg 18deg)';
+$('tn-rays').style.background=F.fondo==='cuadros'?'repeating-conic-gradient(rgba(255,255,255,.16) 0 25%,transparent 0 50%) 0 0/160px 160px':F.fondo==='ondas'?'repeating-radial-gradient(circle,rgba(255,255,255,.18) 0 40px,transparent 40px 90px)':'repeating-conic-gradient(rgba(255,255,255,.22) 0 9deg,transparent 9deg 18deg)';
+if(F.fondo==='cuadros'){const r=$('tn-rays');r.style.borderRadius='0'}
+if(F.fuente){root.querySelectorAll('.tn-big,.tn-cap,.tn-kick,.tn-logo').forEach(e=>e.style.fontFamily=F.fuente)}
+if(F.comic){root.insertAdjacentHTML('beforeend',"<div style='position:absolute;inset:24px;border:14px solid #111;border-radius:18px;pointer-events:none'></div><div class='tn-ono' style=\"position:absolute;left:60px;top:1080px;font:400 110px/1 'Bangers','Luckiest Guy',sans-serif;color:#ffd23f;-webkit-text-stroke:9px #111;paint-order:stroke fill;text-shadow:8px 9px 0 #111\">"+(['¡ZAS!','¡BOOM!','¡WOW!','¡PUM!','¡OJO!'][SC[0]%5])+"</div>")}
 // ---- text
 const big=$('tn-big'),bigLen=bigT.length,fs=bigLen<=3?420:bigLen<=6?280:bigLen<=10?190:bigLen<=16?150:112;
 big.style.fontSize=fs+'px';big.style.top=(isNum?560:590)-(fs>250?60:0)+'px';
@@ -89,7 +92,7 @@ const shape=(d,j)=>{const s=d.s,J=()=>(R()-.5)*5*j;switch(d.k){
  case 2:return 'M'+(-s)+' 0Q'+(-s/2)+' '+(-s+J())+' 0 0T'+s+' 0';
  default:return 'M'+(s*.6+J())+' 0A'+(s*.6)+' '+(s*.6)+' 0 1 1 '+(s*.6-.1+J())+' -1';}};
 // ---- Pibe, the mascot (an original cartoon football)
-const pibe=$('tn-pibe');
+const pibe=$('tn-pibe');if(F.mascota===false){pibe.style.display='none';root.querySelector('.tn-cap').style.top='1450px'}
 pibe.innerHTML="<ellipse class='sh' cx='0' cy='212' rx='150' ry='18' fill='rgba(0,0,0,.28)'/>"+
  "<g class='body'>"+
  "<path class='armL' d='M-150 20 Q-215 60 -205 130' stroke='#111' stroke-width='16' fill='none' stroke-linecap='round'/>"+
@@ -163,6 +166,7 @@ window.__toon=function(t,T){
  // confetti
  cfs.forEach(c=>{const a=t-c.dl;if(a<0){c.d.style.opacity=0;return}c.d.style.opacity=1;
   const x=c.x+c.vx*a,y=c.y+c.vy*a+1400*a*a;c.d.style.transform='translate('+x+'px,'+y+'px) rotate('+(c.r+c.vr*a)+'deg) scaleX('+Math.cos(a*9+c.r)+')'});
+ {const o=root.querySelector('.tn-ono');if(o){const k=cl((t-0.9)/0.3);o.style.transform='rotate(-12deg) scale('+(k?0.2+0.8*BK(k):0)+')';o.style.display=t>2.4?'none':'block'}}
  // logo bounce on the beat
  $('tn-logo').style.transform='rotate(-8deg) scale('+(1+0.06*Math.abs(Math.sin(t*Math.PI*2.1)))+')';
 };

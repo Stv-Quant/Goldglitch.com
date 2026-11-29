@@ -1174,7 +1174,7 @@ def beat(path: str, seconds: float, bpm: int = 148, cuts: list[tuple[float, str]
 
 TRANSITIONS = ["zoomin", "slideup", "smoothleft", "circleopen", "fadewhite", "slidedown", "radial", "smoothup"]
 LOOK: dict = {}
-LOOKS = ("senal", "toon")        # toon: cartoon with the Pibe mascot · the landing's particles: noise that turns into the number (karaoke, terminal, slow)
+LOOKS = ("senal", "toon", "pop", "alerta", "real")   # engines; formats (40) in goldglitch_formatos · the landing's particles: noise that turns into the number (karaoke, terminal, slow)
 LOOK_TRANSITIONS = {
     "diario": ["slideleft", "wipeleft", "slideup", "wiperight"], "cuaderno": ["slideup", "wipeup", "slidedown", "smoothleft"],
     "trapo": ["squeezeh", "wipeleft", "slideright", "squeezev"], "cartel": ["hlslice", "vuslice", "slideleft", "zoomin"],
@@ -1182,7 +1182,8 @@ LOOK_TRANSITIONS = {
     "club": ["fade", "smoothup", "fadeblack", "smoothleft"], "stmoritz": ["fade", "smoothdown", "fadewhite", "smoothright"],
     "esmeralda": ["fade", "circleopen", "smoothup", "fadeblack"], "bbc": ["zoomin", "smoothleft", "fade", "squeezev"],
     "noche": ["fadeblack", "smoothup", "fade", "smoothleft"],
-    "toon": ["circleopen", "radial", "zoomin", "slideup"],
+    "toon": ["circleopen", "radial", "zoomin", "slideup"], "pop": ["zoomin", "hlslice", "slideup", "pixelize"],
+    "alerta": ["pixelize", "hlslice", "fadewhite", "vrslice"], "real": ["fade", "smoothleft", "fadeblack", "smoothup"],
     "terminal": ["pixelize", "slideup", "smoothleft", "zoomin"], "marcador": ["wipeleft", "slideup", "wiperight", "zoomin"],
     "ultima_hora": ["slideleft", "fadewhite", "slideright", "squeezev"], "neon": ["hlslice", "vrslice", "pixelize", "radial"],
     "editorial": ["fade", "smoothup", "fadeblack", "smoothleft"], "tablero": ["wipeup", "circleopen", "wipedown", "smoothright"],
@@ -1190,9 +1191,16 @@ LOOK_TRANSITIONS = {
 
 
 def set_look(look: str | None) -> None:
-    """The visual format of this piece's video (rotates so no two videos in a row look the same)."""
+    """The visual format of this piece's video: a format id from goldglitch_formatos (40 of them) or an engine."""
     LOOK.clear()
-    if look in LOOKS:
+    try:
+        import goldglitch_formatos as FM
+        f = FM.BY_ID.get(look or "")
+    except Exception:
+        f = None
+    if f:
+        LOOK.update(look=f["motor"], fmt=dict(f["fmt"]), id=f["id"])
+    elif look in LOOKS:
         LOOK["look"] = look
 
 
@@ -1374,6 +1382,18 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     tidy = lambda x: re.sub(r"\.{2,}", ".", re.sub(r"\b([ap])\. ?m\.", lambda m: m.group(1).upper() + "M", x))
     meta = [{"say": tidy(clean(strip_emoji(f[3] or "").strip())), "vd": (voice[i][1] if voice[i] else read_secs(f[3])),
              "voz": bool(voice[i])} for i, f in enumerate(frames)]
+    fmt = LOOK.get("fmt") or {}
+    if fmt:
+        for m in meta:
+            m["fmt"] = fmt
+        if look == "real" or fmt.get("fondo") == "foto":   # real stadium photos, a new angle per scene
+            try:
+                import goldglitch_real as RL
+                for m, foto in zip(meta, RL.fondos(fmt, len(meta), name)):
+                    if foto:
+                        m["foto"] = foto
+            except Exception as e:
+                print("  fondos reales no disponibles:", str(e)[:160])
     for i, m in enumerate(meta):                          # captions on the real timing of each word
         if voice[i] and m["say"]:
             wt = word_times(voice[i][0], m["say"])
