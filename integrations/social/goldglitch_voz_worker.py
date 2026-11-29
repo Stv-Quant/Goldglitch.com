@@ -28,7 +28,7 @@ def main() -> int:
         try:
             wav = model.generate(j["text"], language_id="es", audio_prompt_path=ref,
                                  exaggeration=float(spec.get("exaggeration", 0.6)), cfg_weight=float(spec.get("cfg", 0.45)),
-                                 temperature=0.8)
+                                 temperature=float(spec.get("temperature", 0.8)))
             torchaudio.save(j["path"], wav.cpu(), model.sr)
             out.append(wav.shape[-1] / model.sr)
         except Exception as e:

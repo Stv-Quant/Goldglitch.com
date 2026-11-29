@@ -152,7 +152,7 @@ VOSEO = [(r"\bmira\b", "mirá"), (r"\bMira\b", "Mirá"), (r"\btienes\b", "tenés
 def rioplatense(text: str) -> str:
     """Argentine football-narrator flavour for the voice-over (voseo). Off with REDES_VOZ_ACENTO=neutro."""
     import re
-    if os.environ.get("REDES_VOZ_ACENTO", "argentino") != "argentino":
+    if os.environ.get("REDES_VOZ_ACENTO", "neutro") != "argentino":
         return text
     for pat, rep in VOSEO:
         text = re.sub(pat, rep, text)
@@ -167,7 +167,7 @@ def serio() -> bool:
 def pausado(text: str) -> str:
     """Longer pauses between ideas: sentence ends and colons become ellipses, which every engine reads as a breath."""
     import re
-    if not serio():
+    if not serio() or os.environ.get("REDES_VOZ_PAUSAS", "0") != "1":
         return text
     t = re.sub(r"([.!?])\s+(?=\S)", r"\1.. ", text.strip())
     return re.sub(r"\.{4,}", "...", t)
@@ -175,7 +175,7 @@ def pausado(text: str) -> str:
 
 def _tempo(res: list) -> list:
     """Slow the narration down a little (pitch kept): REDES_VOZ_TEMPO, 0.9 by default in the serious tone."""
-    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "0.94" if serio() else "1.0"))
+    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "1.0"))
     if abs(tempo - 1) < 0.01:
         return res
     try:
@@ -200,9 +200,21 @@ def _tempo(res: list) -> list:
     return out
 
 
+PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Glich punto com"),
+             (r"(?i)\bgold\s*glitch\b", "Gold Glich"), (r"(?i)\bEGG\b", "E, G, G"), (r"%", " por ciento")]
+
+
+def pronuncia(text: str) -> str:
+    """How the brand is said out loud (the cloned voice reads it as it is written)."""
+    import re
+    for pat, rep in PRONUNCIA:
+        text = re.sub(pat, rep, text)
+    return text
+
+
 def say_many(items: list[tuple[str, str]]) -> list:
     """Narrate several lines at once [(text, wav_path)] → [(path, seconds) | None]. One model load per reel."""
-    return _tempo(_say_many([(pausado(rioplatense(t)) if t else t, p) for t, p in items]))
+    return _tempo(_say_many([(pausado(rioplatense(pronuncia(t))) if t else t, p) for t, p in items]))
 
 
 def _say_many(items: list[tuple[str, str]]) -> list:
@@ -229,8 +241,8 @@ def _say_many(items: list[tuple[str, str]]) -> list:
     fd, spec = tempfile.mkstemp(suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump({"jobs": jobs, "ref": REF if os.path.exists(REF) else None,
-                   "exaggeration": float(os.environ.get("REDES_VOZ_EMOCION", "0.3" if serio() else "0.8")),   # calm / passionate
-                   "cfg": float(os.environ.get("REDES_VOZ_RITMO", "0.3" if serio() else "0.35"))}, f, ensure_ascii=False)
+                   "exaggeration": float(os.environ.get("REDES_VOZ_EMOCION", "0.55" if serio() else "0.8")),   # calm / passionate
+                   "cfg": float(os.environ.get("REDES_VOZ_RITMO", "0.35")), "temperature": float(os.environ.get("REDES_VOZ_TEMP", "0.75"))}, f, ensure_ascii=False)
     try:
         r = subprocess.run([VPY, os.path.join(HERE, "goldglitch_voz_worker.py"), spec], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

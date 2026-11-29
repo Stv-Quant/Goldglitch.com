@@ -297,14 +297,21 @@ class ScreenAgent:
 
 def trending_audio_step(app: str, library: str, vibe: str) -> str:
     """Instructions for using the platform's own trending audio (licensed by the platform) instead of our beat."""
+    import random as _r
+    rng = _r.Random()
     try:
         import goldglitch_trends as T
-        songs = T.songs()[:10]
+        songs = T.songs()[:14]
     except Exception:
         songs = []
-    search = (" Si no hay pestaña de tendencias, usa el BUSCADOR de la biblioteca de audio y prueba, en este orden, estas "
-              f"canciones y sonidos que están en tendencia hoy: {'; '.join(songs)}. Escoge el primero que aparezca y encaje."
-              if songs else "")
+    genres = ["tech house", "house", "phonk", "afro house", "funk brasileño", "electrónica épica", "drill instrumental",
+              "trap instrumental", "cinematic epic", "synthwave", "drum and bass", "lo-fi beat", "guaracha", "dembow instrumental"]
+    rng.shuffle(songs)
+    rng.shuffle(genres)
+    mix = [x for pair in zip(songs, genres) for x in pair] + songs[len(genres):] + genres[len(songs):]
+    search = (" Si no hay pestaña de tendencias, usa el BUSCADOR de la biblioteca de audio. VARÍA el género en cada video "
+              "(no siempre reguetón ni lo primero que salga): prueba, en este orden, hasta que uno aparezca y encaje: "
+              f"{'; '.join(mix[:12])}. Si escribes un género, elige entre los primeros resultados uno con muchos videos.")
     return (f" AUDIO EN TENDENCIA (antes de publicar): busca en el editor la opción de audio/música de {app} ('Audio', "
             "'Música', 'Agregar audio', 'Sonidos', ícono de nota musical). Abre la pestaña 'En tendencia' / 'Tendencias' / "
             f"'Para ti' (o el ícono ↗ de audio en tendencia) y elige un audio en tendencia que encaje con el video"
