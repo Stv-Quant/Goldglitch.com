@@ -1580,7 +1580,8 @@ def _voice_only(ff: str, out: str, starts, voice, total: float) -> str:
         cmd = [ff, "-y", "-i", out, "-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=44100:cl=stereo",
                "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", dst]
     else:
-        parts.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=longest:normalize=0,apad[aout]")
+        parts.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=longest:normalize=0,"
+                     "acompressor=threshold=-20dB:ratio=3:attack=5:release=120,loudnorm=I=-11:TP=-1:LRA=7,apad[aout]")
         cmd = [ff, "-y", "-i", out, *a_in, "-filter_complex", ";".join(parts), "-map", "0:v", "-map", "[aout]",
                "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", dst]
     r = subprocess.run(cmd, capture_output=True, text=True)

@@ -64,9 +64,11 @@ HAT_PATTERNS = {   # 1 closed, 2 accented closed, 3 open
 PROGRESSIONS = {   # minor-key degrees (semitones from the root) for 4 bars; tech house often vamps on 1-2 chords
     "vamp": [0, 0, 0, 0], "dos": [0, 0, -2, -2], "oscura": [0, 3, -2, -4], "hipnotica": [0, -4, 0, -2],
     "subida": [0, 3, 5, 3], "deep": [0, -5, -2, -4],
+    "himno": [0, -4, 3, -2], "fiesta": [0, 5, -4, -2], "cielo": [-4, -2, 0, 0],    # euphoric i-VI-III-VII family
 }
-MOODS = {"oscuro": ["oscura", "deep", "vamp"], "euforico": ["subida", "dos", "oscura"], "hipnotico": ["vamp", "hipnotica", "dos"]}
-LEADS = ("organo", "pluck", "campana")
+MOODS = {"oscuro": ["oscura", "deep", "vamp"], "euforico": ["himno", "fiesta", "cielo", "subida"], "hipnotico": ["vamp", "hipnotica", "dos"]}
+LEADS = ("supersaw", "organo", "pluck", "campana")
+ENERGIA = os.environ.get("REDES_MUSICA_ENERGIA", "extasis")      # extasis (default): builds, rolls, crashes, supersaws
 CHORDS = {"m7": [0, 3, 7, 10], "m9": [0, 3, 7, 10, 14], "sus": [0, 5, 7, 12], "m": [0, 3, 7, 12]}
 PENTA = [0, 3, 5, 7, 10, 12, 15]
 
@@ -254,6 +256,10 @@ def lead_note(rng, kind: str, midi: float, dur: float) -> np.ndarray:
     elif kind == "campana":         # FM bell
         idx = 3.2 * min(1.0, 700 / f) * np.exp(-t * 9)   # less brightness up high: no aliasing
         x = np.sin(2 * np.pi * f * t + idx * np.sin(2 * np.pi * f * 3.5 * t)) * np.exp(-t * 5)
+    elif kind == "supersaw":        # 7 detuned saws, bright: the euphoric festival lead
+        x = sum(saw(f * 2 ** (d / 1200), dur, rng) for d in (-24, -15, -7, 0, 7, 15, 24)) / 4
+        e = np.exp(-t * 3)
+        x = (lp(x, 9000) * e + lp(x, 3500) * (1 - e)) * np.exp(-t * 2.2) * 0.55
     else:                           # pluck
         r = saw(f, dur, rng) + saw(f * 1.006, dur, rng)
         e = np.exp(-t * 22)
@@ -268,6 +274,12 @@ def riser(rng, dur: float) -> np.ndarray:
     x = sweep(n, 400, 9000, "low", 1.0)
     tone = np.sin(2 * np.pi * np.cumsum(220 + 1600 * k ** 2) / SR) * 0.18
     return (x * 0.4 + tone) * k ** 1.8 * 0.6
+
+
+def crash(rng) -> np.ndarray:
+    t = t_axis(2.2)
+    n = hp(rng.standard_normal(len(t)), 4500)
+    return (n * 0.8 + hp(rng.standard_normal(len(t)), 9000) * 0.4) * np.exp(-t * 1.7) * 0.32
 
 
 def impact(rng) -> np.ndarray:
@@ -362,6 +374,10 @@ def recipe(seed: int, diseno: dict | None = None) -> dict:
     n = notes()
     d = diseno or {}
     lo, hi = n.get("bpm", [122, 128])
+    if ENERGIA == "extasis":                                     # more energy: faster, euphoric, supersaw-forward
+        lo, hi = max(int(lo), 126), max(int(hi), 131)
+        if not d.get("animo"):
+            d = dict(d, animo="euforico")
     lo, hi = {"baja": (lo, min(hi, lo + 3)), "alta": (max(lo, hi - 3), hi)}.get(d.get("energia"), (lo, hi))
     hist = []
     try:
@@ -371,6 +387,8 @@ def recipe(seed: int, diseno: dict | None = None) -> dict:
     used = {(h.get("groove"), h.get("prog"), h.get("key"), h.get("lead")) for h in hist}
     grooves = [g for g in (n.get("grooves_preferidos") or []) if g in BASS_GROOVES] or list(BASS_GROOVES)
     leads = [x for x in (n.get("leads_preferidos") or []) if x in LEADS] or list(LEADS)
+    if ENERGIA == "extasis":
+        leads = ["supersaw", "supersaw"] + leads
     progs = MOODS.get(d.get("animo")) or list(PROGRESSIONS)
     swing_max = float(n.get("swing_max", 0.12))
     rec = {}
@@ -442,7 +460,9 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
     first = drop - math.ceil(drop / step) * step
     nsteps = int((total - first) / step) + 1
     side = np.ones(N)
-    duck = np.minimum(1, 0.2 + 0.8 * (np.arange(int(beat * SR)) / (beat * SR * 0.6)) ** 1.4)
+    hot = ENERGIA == "extasis"
+    duck = np.minimum(1, (0.08 if hot else 0.2) + (0.92 if hot else 0.8) * (np.arange(int(beat * SR)) / (beat * SR * 0.62)) ** 1.5)
+    CR = crash(rng)
     riff = dict(zip(rec["riff"], rec["riff_notas"]))
     for i in range(nsteps):
         t = first + i * step
@@ -457,6 +477,15 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
         main = drop <= t < outro
         brk = t >= outro
         fill = main and barn % 8 == 7 and s16 >= 12
+        build = hot and main and barn % 8 in (6, 7)                    # snare roll + rising energy into the next 8
+        prebuild = hot and drop - bar - beat <= t < drop - beat         # roll into the first drop
+        if hot and main and barn % 8 == 0 and s16 == 0:
+            fx.add(CR, t, 0.9 if barn else 1.0, pan=0.0)                # crash on every new section
+        if build or prebuild:
+            dens = 4 if (barn % 8 == 6 and not prebuild) else (2 if s16 < 8 else 1)
+            if s16 % dens == 0:
+                k = (s16 + (16 if barn % 8 == 7 or prebuild else 0)) / 32
+                groove.add(CL, tt, 0.25 + 0.6 * k, pan=float(rng.uniform(-0.15, 0.15)))
         deg = prog[barn % 4] if barn >= 0 else prog[(barn % 4)]
         # kick: four on the floor (filtered during the hook, out in the breakdown)
         if s16 % 4 == 0 and not gap and not (fill and s16 == 12):
@@ -481,8 +510,13 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
             groove.add(TM, tt, 0.75, pan=-0.4)
         if main and rec["perc"] == "conga" and s16 in (3, 6, 10, 13):
             groove.add(CG * (1.0 if s16 != 10 else 0.8), tt, 0.7, pan=0.35 if s16 < 8 else -0.35)
-        if fill:
+        if fill and not hot:
             groove.add(CL, tt, 0.22 + 0.07 * (s16 - 12))
+        if hot and main and s16 in (2, 6, 10, 14) and not build:
+            hats.add(HO, tt, 0.75, pan=0.25)                           # open hat on every offbeat: lift
+        if hot and main and s16 == 0 and barn % 2 == 0:                # sustained euphoric pad under the stabs
+            pL, pR = stab(rng, [root + 36 + deg + iv for iv in CHORDS[rec["chord"]]] + [root + 48 + deg], bar * 2, rec["stab_cut"] * 1.8, decay=0.35)
+            chords.add(pL, tt, 0.55, right=pR)
         # bass
         if bassg[s16] and not gap:
             midi = root + deg + (12 if bassg[s16] == 2 else 0)
@@ -499,10 +533,12 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
             if not gap or s16 == 0:
                 chords.add(L, tt, 0.75 if long_ else 1.0, right=R)
         # riff: enters on the 2nd half of every 8 bars and plays through the next section
-        play_riff = main and (sec8 % 2 == 1 or barn % 8 >= 4) or (brk and barn % 2 == 0)
-        if play_riff and s16 in riff:
+        play_riff = (main and (hot or sec8 % 2 == 1 or barn % 8 >= 4)) or (brk and barn % 2 == 0)
+        if play_riff and s16 in riff and not (build and barn % 8 == 7 and s16 >= 8):
             mm = root + 48 + deg + riff[s16]
             lead.add(lead_note(rng, rec["lead"], mm, step * (1.8 if rec["lead"] != "campana" else 4)), tt, 0.95)
+            if hot and main and barn % 8 >= 4:                           # octave layer on the second half: ecstasy
+                lead.add(lead_note(rng, rec["lead"], mm + 12, step * 1.6), tt, 0.45)
     # ---- automation: DJ filter on the hook, filter-down on the breakdown
     pre_end = max(drop - beat, 0.01)
     for b, f0, f1 in ((groove, 180, 1600), (kick_b, 200, 900), (chords, 350, 4000)):
@@ -523,6 +559,11 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
     if rdur > 0.6:
         fx.add(riser(rng, rdur), drop - beat - rdur + 0.05, 0.85)
     fx.add(impact(rng), drop, 0.95)
+    if hot:
+        sec = drop + 8 * bar
+        while sec < min(outro, seconds) - 0.5:
+            fx.add(riser(rng, 2 * bar), sec - 2 * bar, 0.6)
+            sec += 8 * bar
     for c, kind in cortes:
         if abs(c - drop) > 0.4 and 0.3 < c < seconds - 0.3:
             fx.add(whoosh(rng), max(0, c - 0.2), 0.55, pan=float(rng.uniform(-0.4, 0.4)))
