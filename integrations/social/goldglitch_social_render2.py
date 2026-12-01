@@ -1118,6 +1118,11 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
         if q:
             f[0] = (reel_frame("?", "", kicker="Pregunta", color="#d4af37", glitch=False), max(2.2, read_secs(q) + 0.6), "punch", q)
     f.insert(1 if f else 0, brand_intro())       # who we are comes right after the hook, never before it
+    if os.environ.get("REDES_PANTALLA", "1") != "0":   # the real system on a phone before the close
+        import goldglitch_pantalla as PT
+        f.append((reel_frame("EL SISTEMA", "easygoldglitch.com", kicker="Por dentro") + PT.marca("historial"), 6.0, "slide",
+                  "Así se ve el sistema por dentro: cada pick queda guardado antes del partido, acertado o fallado, "
+                  "en el historial público. Mira la tasa real de acierto."))
     f.append(brand_outro(tx.get("_redes") or [], tx.get("voz_cierre") or ""))
     return f
 
@@ -1405,6 +1410,14 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
     tidy = lambda x: re.sub(r"\.{2,}", ".", re.sub(r"\b([ap])\. ?m\.", lambda m: m.group(1).upper() + "M", x))
     meta = [{"say": tidy(clean(strip_emoji(f[3] or "").strip())), "vd": (voice[i][1] if voice[i] else read_secs(f[3])),
              "voz": bool(voice[i])} for i, f in enumerate(frames)]
+    try:                                          # scenes that show the real site on a phone
+        import goldglitch_pantalla as PT
+        for f, m in zip(frames, meta):
+            r = PT.ruta_de(f[0])
+            if r is not None:
+                m["pantalla"] = r or "historial"
+    except Exception:
+        pass
     fmt = LOOK.get("fmt") or {}
     if fmt:
         for m in meta:
