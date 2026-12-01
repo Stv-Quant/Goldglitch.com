@@ -1036,6 +1036,11 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
                                      kicker="El porqué del dato", top=r["league"], glitch=False), 2.8, "slide",
                           f"¿Por qué? {d['equipo']} lleva {d['texto']}. Eso también lo mira el modelo."))
         best = max(rows, key=lambda r: float(r["p"]))
+        if best.get("matchId") and os.environ.get("REDES_PANTALLA", "1") != "0":   # the real match page in the app
+            import goldglitch_pantalla as PT
+            f.append((reel_frame("EN LA APP", f"{best['home']} vs {best['away']}", kicker="Los datos") + PT.marca(f"app/partido/{best['matchId']}"),
+                      6.0, "slide", f"Y así lo ves en la app: {best['home']} contra {best['away']}, con todas las probabilidades "
+                                    f"del partido, mercado por mercado. Gratis."))
         f.append((reel_frame("EL MÁS FUERTE", "de hoy", kicker="Ranking",
                              bars=[(f"{r['home']}–{r['away']}"[:30], float(r["p"]), pcolor(float(r["p"]))) for r in rows]), 2.6, "punch",
                   f"El más fuerte del día: {best['home']} contra {best['away']}, con {_say_pct(float(best['p']))}."))

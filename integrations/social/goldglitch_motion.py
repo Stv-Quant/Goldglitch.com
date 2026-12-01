@@ -199,6 +199,8 @@ def render_scenes(htmls: list[str], seconds: list[float], base_dir: str, look: s
                 try:
                     import goldglitch_pantalla as PT
                     done = PT.escena(d, s, fps_for(look), mi)
+                    if not done and str(mi.get("pantalla")).startswith("app"):   # app not connected: show the record
+                        done = PT.escena(d, s, fps_for(look), dict(mi, pantalla="historial", titulo="EL SISTEMA POR DENTRO"))
                 except Exception as e:
                     print("  escena del sistema no disponible:", str(e)[:160])
             if not done:
