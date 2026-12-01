@@ -538,6 +538,14 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
                 log(f"  Portada en estilo {est}")
         except Exception as e:
             log(f"  portada con estilo: {e}")
+    if feed and t not in ("meme",) and os.environ.get("REDES_PANTALLA", "1") != "0" and len(feed) < 10:
+        try:                                   # last slide: the real system (public track record) on a phone
+            import goldglitch_pantalla as PT
+            lam = PT.lamina(os.path.join(R.OUT, f"{tag}_sistema.jpg"))
+            if lam:
+                feed = list(feed) + [lam]
+        except Exception as e:
+            log(f"  lámina del sistema: {e}")
     # TikTok gets the same piece as a fast reel
     video = V.reel_video(V.reel_script(reel_of if reel_of in ("picks_dia", "resultados", "nba") else "texto", rows, tx, wfn,
                                        facts.get("record")), f"{tag}_reel")

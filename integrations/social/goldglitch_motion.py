@@ -193,7 +193,16 @@ def render_scenes(htmls: list[str], seconds: list[float], base_dir: str, look: s
         pg = b.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
         for i, (h, s) in enumerate(zip(htmls, seconds)):
             d = os.path.join(base_dir, f"s{i + 1:02d}")
-            scene_frames(pg, h, s, d, look, (i, len(htmls)), (meta[i] if meta and i < len(meta) else None), prev)
+            mi = meta[i] if meta and i < len(meta) else None
+            done = 0
+            if mi and mi.get("pantalla"):                     # the real site on a phone (pre-drawn frames)
+                try:
+                    import goldglitch_pantalla as PT
+                    done = PT.escena(d, s, fps_for(look), mi)
+                except Exception as e:
+                    print("  escena del sistema no disponible:", str(e)[:160])
+            if not done:
+                scene_frames(pg, h, s, d, look, (i, len(htmls)), mi, prev)
             prev = pg.evaluate("window.__sigEnd||null") if look in SIG_LOOKS else None   # dust carries over
             dirs.append(d)
         b.close()
