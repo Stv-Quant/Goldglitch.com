@@ -8,7 +8,10 @@
   lamina(out)               la misma vista como imagen 1080×1350 para los carruseles
 
 Se usa en todos los reels (escena "El sistema por dentro" antes del cierre) y como última lámina de los posts.
-Muestra solo páginas públicas: el historial público y la portada. Nada de cuentas ni datos privados.
+
+La app (/app y /app/partido/<id>) pide sesión: `python goldglitch_pantalla.py conectar` (conectar_app.bat) abre
+Brave con un perfil propio (redes_perfil_app) para que TÚ inicies sesión una vez; después las capturas de la app
+usan ese perfil sin pedir nada. El sistema nunca escribe contraseñas. Si la sesión se cae, vuelve al historial.
 """
 from __future__ import annotations
 
@@ -37,6 +40,55 @@ def ruta_de(html: str) -> str | None:
     return html[i + len(MARK): html.find("-->", i)] if i >= 0 else None
 
 
+PERFIL = os.path.join(HERE, "redes_perfil_app")
+BRAVE = [os.environ.get("REDES_BRAVE") or "", r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+         r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+         os.path.expandvars(r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe")]
+
+
+def _exe() -> str | None:
+    return next((p for p in BRAVE if p and os.path.exists(p)), None)
+
+
+def _phone(pw) -> dict:
+    d = dict(pw.devices["iPhone 13 Pro"])
+    d.pop("default_browser_type", None)
+    return d
+
+
+def _app_ctx(pw, headless: bool = True):
+    """The persistent logged-in profile (Brave if installed, else Playwright's Chromium)."""
+    kw = dict(user_data_dir=PERFIL, headless=headless, **_phone(pw))
+    exe = _exe()
+    if exe:
+        kw["executable_path"] = exe
+    return pw.chromium.launch_persistent_context(**kw)
+
+
+def conectar(timeout_min: int = 10) -> bool:
+    """Open the browser on the login page for the owner to sign in once (the system never types the password)."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        ctx = _app_ctx(pw, headless=False)
+        pg = ctx.pages[0] if ctx.pages else ctx.new_page()
+        pg.goto(f"{SITE}/acceso?entrar")
+        print("Inicia sesión en la ventana que se abrió (yo no escribo contraseñas). Te espero hasta", timeout_min, "min…")
+        end = time.time() + timeout_min * 60
+        ok = False
+        while time.time() < end:
+            if "/app" in pg.url and "/acceso" not in pg.url:
+                ok = True
+                break
+            pg.wait_for_timeout(1500)
+        if ok:
+            pg.wait_for_timeout(3000)
+            print("Listo: la app quedó conectada para los videos.")
+        else:
+            print("No vi la sesión iniciada; vuelve a correr conectar_app.bat cuando quieras.")
+        ctx.close()
+    return ok
+
+
 def captura(ruta: str = "historial", max_age: int = 3600) -> dict | None:
     """Full-page phone screenshot of a public page + the y positions (in screenshot px) of its key cards."""
     os.makedirs(CACHE, exist_ok=True)
@@ -47,10 +99,21 @@ def captura(ruta: str = "historial", max_age: int = 3600) -> dict | None:
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
-            ctx = b.new_context(**pw.devices["iPhone 13 Pro"])
+            app = ruta.strip("/").startswith("app")
+            if app:
+                if not os.path.isdir(PERFIL):
+                    raise RuntimeError("la app no está conectada (corre conectar_app.bat)")
+                b = None
+                ctx = _app_ctx(pw)
+            else:
+                b = pw.chromium.launch()
+                ctx = b.new_context(**pw.devices["iPhone 13 Pro"])
             pg = ctx.new_page()
             pg.goto(f"{SITE}/{ruta.strip('/')}", wait_until="networkidle", timeout=90000)
+            if app and "/acceso" in pg.url:
+                ctx.close()
+                raise RuntimeError("la sesión de la app expiró (corre conectar_app.bat)")
+            pg.wait_for_timeout(2500 if app else 0)
             h = pg.evaluate("document.body.scrollHeight")
             for y in range(0, h, 300):                     # reveal scroll-triggered sections
                 pg.evaluate(f"window.scrollTo(0,{y})")
@@ -65,8 +128,13 @@ def captura(ruta: str = "historial", max_age: int = 3600) -> dict | None:
                         focos.append({"texto": txt, "y": (bb["y"] + pg.evaluate("window.scrollY")) * 3})
                 except Exception:
                     pass
+            if not focos:                                  # generic stops: three screens down the page
+                vh = pg.evaluate("window.innerHeight")
+                focos = [{"texto": "", "y": vh * k * 3} for k in (0.9, 1.9)]
             pg.screenshot(path=img, full_page=True, type="jpeg", quality=88)
-            b.close()
+            ctx.close()
+            if b:
+                b.close()
         data = {"ruta": ruta, "focos": focos, "fecha": time.strftime("%Y-%m-%d %H:%M")}
         json.dump(data, open(meta, "w", encoding="utf-8"), ensure_ascii=False)
         return data | {"img": img}
@@ -161,7 +229,7 @@ def escena(out_dir: str, seconds: float, fps: int, meta: dict | None = None) -> 
     vd = float(m.get("vd") or seconds)
     if not wt and words:
         wt = [i * vd / len(words) for i in range(len(words))]
-    title = (m.get("titulo") or "EL SISTEMA POR DENTRO").upper()
+    title = (m.get("titulo") or ("ASÍ LO VES EN LA APP" if (m.get("pantalla") or "").startswith("app") else "EL SISTEMA POR DENTRO")).upper()
     for i in range(n):
         t = i / fps
         k = t / max(seconds, 0.1)
@@ -189,7 +257,8 @@ def escena(out_dir: str, seconds: float, fps: int, meta: dict | None = None) -> 
             ImageDraw.Draw(ov).ellipse((540 - r, 1050 - r, 540 + r, 1050 + r), outline=(212, 175, 55, a), width=10)
             fr.paste(ov, (0, 0), ov)
         yb = _texto(d, title, 70, 64, "#ffd23f")
-        _texto(d, "easygoldglitch.com · historial público · gratis", int(yb) + 12, 32, "#f3ecdc")
+        _texto(d, "easygoldglitch.com · " + ("datos del partido · gratis" if (m.get("pantalla") or "").startswith("app") else "historial público · gratis"),
+               int(yb) + 12, 32, "#f3ecdc")
         if words and wt:                                            # captions of the voice
             cur = max([j for j, w0 in enumerate(wt) if t >= w0 + 0.12] or [-1])
             if cur >= 0 and t <= vd + 0.6:
@@ -220,6 +289,8 @@ def lamina(out: str, ruta: str = "historial") -> str | None:
 
 if __name__ == "__main__":
     import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "conectar":
+        sys.exit(0 if conectar() else 1)
     d = os.path.join(HERE, "redes_salida", "pantalla_demo")
     print(escena(d, 6, 24, {"say": "Así se ve el sistema por dentro: cada pick queda en el historial público.", "vd": 4.5}))
     print(lamina(os.path.join(HERE, "redes_salida", "pantalla_lamina.jpg")))
