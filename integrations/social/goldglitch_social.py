@@ -171,6 +171,36 @@ def remember_shown(st: dict, piece: dict) -> None:
     st["shown_picks"] = rows[-60:]
 
 
+def plan_follow_ups(st: dict, now: datetime) -> int:
+    """For the picks we showed whose matches have finished, add a reel 'how did that pick do?' to today's plan
+    (at most one every 90 min, all four networks). Each shown pick is followed up once."""
+    pend = [r for r in st.get("shown_picks") or [] if not r.get("seguido") and r.get("ts", 0) >= time.time() - 36 * 3600
+            and float(r.get("kickoffAt") or 0) / 1000 + 2.3 * 3600 < time.time()]
+    if not pend:
+        return 0
+    last = st.get("seguimiento_ts") or 0
+    if time.time() - last < 90 * 60:
+        return 0
+    if any(p.get("topic") == "seguimiento" and p.get("status") not in ("done", "skipped") for p in st.get("plan") or []):
+        return 0
+    facts = signed("/api/social/feed", {})
+    res = shown_results({"shown_picks": pend}, facts.get("results") or []) or []
+    if not res:
+        return 0
+    keys = sorted({f"{r.get('matchId')}|{(r.get('label') or '').lower()}" for r in res})
+    for r in st.get("shown_picks") or []:
+        if f"{r.get('matchId')}|{(r.get('label') or '').lower()}" in keys:
+            r["seguido"] = True
+    at = (now + timedelta(minutes=3)).strftime("%H:%M")
+    st.setdefault("plan", []).append({"type": "reel", "time": at, "topic": "seguimiento", "redes": ["tiktok", "instagram", "facebook", "youtube"],
+                                      "angle": "Te dimos este dato antes del partido: así le fue (acierto o fallo, sin esconder nada)",
+                                      "seguimiento": keys, "obligatorio": "seguimiento"})
+    st["seguimiento_ts"] = time.time()
+    save_json(STATE, st)
+    log(f"Seguimiento: reel de cómo le fue a {len(keys)} dato(s) que mostramos, a las {at}")
+    return len(keys)
+
+
 def shown_results(st: dict | None, results: list[dict]) -> list[dict] | None:
     """Results of the picks we showed in the last 36 h (None if nothing was shown, [] if none has finished yet)."""
     shown = [r for r in (st or {}).get("shown_picks") or [] if r.get("ts", 0) >= time.time() - 36 * 3600]
@@ -356,12 +386,18 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         lg = V.top_league(r.get("league"))
         if lg:
             r["_tag"] = lg[1]
-    reel_of = "resultados" if (t == "reel" and (post.get("topic") or "").lower().startswith("result")) else ("picks_dia" if t == "reel" else t)
+    reel_of = "resultados" if (t == "reel" and (post.get("topic") or "").lower().startswith(("result", "seguimiento"))) else ("picks_dia" if t == "reel" else t)
     _topic = (post.get("topic") or "").lower()
     if t == "reel" and rachas and ("racha" in _topic or (not _topic and int(hashlib.md5(tag.encode()).hexdigest()[:4], 16) % 5 < 2)):
         reel_of = "rachas"
     if reel_of == "resultados":
         mine = shown_results(st, today_res)
+        if post.get("seguimiento"):          # follow-up reel: exactly the picks we showed, now settled
+            want = set(post["seguimiento"])
+            mine = [r for r in shown_results(st, facts["results"]) or []
+                    if f"{r.get('matchId')}|{(r.get('label') or '').lower()}" in want] or []
+            if not mine:
+                raise SkipPiece("el resultado de esos datos todavía no está")
         if mine == []:
             raise SkipPiece("los picks que mostramos todavía no tienen resultado")
         if mine:            # how the engine did with the SAME picks shown earlier (hits and misses)
@@ -373,6 +409,9 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         rows = res
         data = {"won": sum(r["status"] == "won" for r in rows), "n": len(rows), "historial": facts["record"],
                 "partidos": [f"{r['home']} vs {r['away']}" for r in rows[:6]]}
+        if post.get("seguimiento"):
+            data["enfoque"] = ("SEGUIMIENTO: antes del partido publicamos este dato; ahora cuenta cómo le fue, con el marcador "
+                               "y sin esconder nada: si falló, se dice igual. Gancho tipo '¿Se cumplió el dato que te dimos?'.")
     elif t == "nba":            # international audience: NBA (and NHL) picks
         intl = [r for r in facts.get("intl") or [] if float(r.get("kickoffAt") or 0) > soon and same_day(r, now)
                 and match_key(r) not in (shown or set())]
@@ -1051,6 +1090,13 @@ def _tick(dry: bool) -> None:
         st["fill_v"] = getattr(G, "FILL_V", 1)
         log(f"Plan de hoy reforzado: {len(st['plan']) - before} piezas nuevas (más reels en Instagram, Facebook y YouTube)")
         save_json(STATE, st)
+
+    # 1c) follow-up: every pick we showed gets its own "how did it go?" reel once its match is settled
+    try:
+        if not dry and 8 <= now.hour <= 23 and st.get("day") == today:
+            plan_follow_ups(st, now)
+    except Exception as e:
+        log(f"Seguimiento: {e}")
 
     # 2) posts that are due
     for i, post in enumerate(st.get("plan") or []):
