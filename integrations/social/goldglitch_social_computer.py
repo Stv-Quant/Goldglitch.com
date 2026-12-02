@@ -339,9 +339,12 @@ class AgentMeta:
         task = (f"Publica en Instagram (cuenta easygoldglitch) {kind} con los archivos adjuntos y la descripción preparada. "
                 "Normalmente: botón Crear (+) o 'Nueva publicación' en la barra lateral (si solo hay íconos, el del signo +; "
                 "también puede estar en el menú ☰ 'Más'), 'Publicación', 'Seleccionar del ordenador', Siguiente, Siguiente, "
-                "descripción, Compartir. Si pregunta por el recorte deja el original o 4:5.")
+                "descripción, Compartir. Si pregunta por el recorte elige 'Original' (en imágenes 4:5 también sirve).")
         if "video" in kind:
-            task += (" Es un reel: si pregunta, elige formato 9:16 / original." +
+            task += (" Es un reel VERTICAL 9:16: en la pantalla de recorte, ANTES de 'Siguiente', haz clic en el ícono de "
+                     "recorte (las flechitas abajo a la izquierda de la vista previa) y elige 'Original' (nunca 1:1 ni 4:5); "
+                     "comprueba que la vista previa muestra el video ENTERO, alto y angosto, sin bordes cortados arriba ni "
+                     "abajo. Si sigue saliendo cuadrado o recortado, vuelve atrás y corrígelo antes de compartir." +
                      trending_audio_step("Instagram", "Instagram", self.audio_vibe))
         return self.agent.run(task, "https://www.instagram.com/", paths, caption, self.rehearsal, "instagram")
 
