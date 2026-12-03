@@ -409,6 +409,9 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         hist = P.story(str(post["historia"])) or P.next_story((post.get("redes") or ["tiktok"])[0])
         if not hist:
             raise SkipPiece("la historia de la pauta ya no está y no hay otra")
+        stale = P.freshness_problem(hist, now)
+        if stale:
+            raise SkipPiece(f"historia vencida: {stale}")
     V.set_style(G.art_for(now.strftime("%Y-%m-%d")))       # Martina's art direction for today
     tt_safe = TIKTOK_SAFE and list(post.get("redes") or []) == ["tiktok"]
     V.set_safe(tt_safe)
@@ -573,6 +576,12 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         else:
             data["pick_ancla"]["mercado"] = anchor["label"]
     tx = ag.write(post, data)
+    if t not in ("picks_dia", "resultados", "nba"):     # picks/results come from our own feed with real dates
+        published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
+            + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
+        wrong = P.verify_piece(hist, published, now, log)
+        if wrong:
+            raise SkipPiece(f"no pasó la verificación antes de publicar: {wrong}")
     for k in ("cover_title", "cover_subtitle", "reel_hook", "reel_sub", "edu_title", "edu_body"):
         if isinstance(tx.get(k), str):
             tx[k] = V.strip_emoji(tx[k])
