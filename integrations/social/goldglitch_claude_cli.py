@@ -134,6 +134,21 @@ def ask_json(system: str, task: str, timeout: int = 600) -> dict:
         raise CliError(f"respuesta sin JSON válido: {e}: {text[:200]}")
 
 
+RESEARCH_MODEL = os.environ.get("REDES_MODELO_INVESTIGACION", "sonnet")
+
+
+def ask_json_web(system: str, task: str, timeout: int = 900) -> dict:
+    """Research call: may search and read the web (WebSearch/WebFetch only, nothing on disk), answers with JSON."""
+    text = run(task, system + "\n\nAl terminar de investigar, responde SOLO con un objeto JSON válido, sin texto adicional.",
+               tools="WebSearch,WebFetch", allowed_tools="WebSearch,WebFetch", max_turns=14, timeout=timeout,
+               model=RESEARCH_MODEL)
+    text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    try:
+        return json.loads(text[text.find("{"): text.rfind("}") + 1])
+    except ValueError as e:
+        raise CliError(f"respuesta sin JSON válido: {e}: {text[:200]}")
+
+
 def ask_image_json(system: str, task: str, image_path: str, timeout: int = 600) -> dict:
     """Look at one image (Claude reads it with its Read tool, nothing else allowed) and answer with JSON."""
     import shutil
