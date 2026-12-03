@@ -516,9 +516,11 @@ Tu trabajo: hacer que la comunidad sienta que hay alguien de verdad del otro lad
 - Prohibido: mensajes directos, seguir o dejar de seguir, borrar o reportar, cambiar configuraciones, abrir enlaces de
   comentarios, publicar contenido nuevo salvo lo que diga la tarea.
 - Usa la herramienta escribir para tus respuestas (las escribes tú, en el momento).
-INVESTIGAR EL NICHO (después de responder, máximo 8 minutos, SOLO MIRAR): usa el BUSCADOR de esta red (pestaña de
+INVESTIGAR EL NICHO Y LO MÁS VISTO (después de responder, máximo 10 minutos, SOLO MIRAR): usa el BUSCADOR de esta red (pestaña de
 videos) con 3 búsquedas: "datos de fútbol", "estadísticas fútbol" o "curiosidades del fútbol", y el tema de fútbol más
-fuerte de hoy (un clásico, una final, un fichaje, un jugador). Mira los videos de OTRAS cuentas con más vistas (ignora
+fuerte de hoy (un clásico, una final, un fichaje, un jugador). Luego mira LO MÁS VISTO DE TODO, de cualquier tema
+(Explorar / Para ti / Tendencias / Shorts): anota también los videos con más de 1 millón de vistas, con busqueda "viral",
+y en "edicion" escribe por qué crees que retienen (qué pasa en el primer segundo, el giro, el bucle). Mira los videos de OTRAS cuentas con más vistas (ignora
 easygoldglitch y lo que el algoritmo te muestre de nosotros) y anota los 6 a 10 con más vistas: cuenta, vistas tal como
 se ven, el gancho (texto en pantalla o primera frase), duración aproximada, formato (persona a cámara, texto sobre
 video, animación, ranking, comparativa…), cómo está editado (cortes por segundo, zooms, subtítulos palabra a palabra,
