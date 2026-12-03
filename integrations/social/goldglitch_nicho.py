@@ -33,9 +33,11 @@ TTL_H = 20
 MAX_SECS = 75                 # Shorts / vertical
 ANALIZAR = 4                  # top videos studied frame by frame per day
 CUADROS = (0.0, 0.7, 1.5, 3.0, 5.0, 8.0, 12.0)
+HIGHLIGHTS = re.compile(r"\b(goal|goals|golazo|highlights|resumen|all goals|skills|vs\.? .* \d-\d|\d\s?-\s?\d)\b", re.I)
 QUERIES = ["datos de futbol shorts", "estadisticas futbol shorts", "curiosidades del futbol shorts",
            "sabias que futbol shorts", "futbol colombiano datos shorts", "records del futbol shorts",
-           "rachas futbol shorts", "quien gana hoy futbol shorts"]
+           "rachas futbol shorts", "quien gana hoy futbol shorts", "datos curiosos futbol", "estadisticas futbol explicadas",
+           "ranking futbol datos shorts"]
 
 
 def load(path: str, default):
@@ -54,13 +56,22 @@ def save(path: str, data) -> None:
 
 
 def _ytdlp():
+    """yt-dlp, installed on first use and upgraded once a day (YouTube changes often and old versions stop working)."""
+    stamp = os.path.join(HERE, "redes_ytdlp.txt")
+    today = time.strftime("%Y-%m-%d")
     try:
-        import yt_dlp
-        return yt_dlp
-    except ImportError:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp"], capture_output=True, timeout=300)
-        import yt_dlp
-        return yt_dlp
+        fresh = open(stamp, encoding="utf-8").read().strip() == today
+    except OSError:
+        fresh = False
+    if not fresh:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp"], capture_output=True, timeout=300)
+        try:
+            with open(stamp, "w", encoding="utf-8") as f:
+                f.write(today)
+        except OSError:
+            pass
+    import yt_dlp
+    return yt_dlp
 
 
 # ---------------------------------------------------------------------------------------------------- 1) YouTube
@@ -80,6 +91,8 @@ def youtube_top(queries: list[str], per: int = 30, log=print) -> list[dict]:
                 vid, views, dur = e.get("id"), e.get("view_count"), e.get("duration")
                 if not vid or vid in seen or not views or (dur and dur > MAX_SECS):
                     continue
+                if HIGHLIGHTS.search(e.get("title") or ""):
+                    continue                    # match clips and goal highlights are not our niche (nor our format)
                 seen.add(vid)
                 out.append({"id": vid, "titulo": (e.get("title") or "")[:140], "canal": e.get("channel") or e.get("uploader") or "",
                             "vistas": int(views), "duracion_s": dur, "busqueda": q,
@@ -135,26 +148,84 @@ texto sobre video | animación | ranking | comparativa | otro","por_que_retiene"
 podemos hacer con gráficos y voz, sin personas reales ni escudos"}"""
 
 
+def _download(yt, url: str, tmp: str) -> str | None:
+    """A low-quality copy of the Short. YouTube often serves only separate video streams (no single-file 360p) and some
+    clients get no formats at all, so it tries video-only streams and several player clients."""
+    base = {"quiet": True, "no_warnings": True, "noplaylist": True, "max_filesize": 60 * 1024 * 1024,
+            "outtmpl": os.path.join(tmp, "v.%(ext)s")}
+    tries = [{"format": "bv*[height<=480]/wv*/18/b/w"},
+             {"format": "bv*[height<=720]/bv*/b/w", "extractor_args": {"youtube": {"player_client": ["tv", "web_safari"]}}},
+             {"format": "bv*/b/w", "extractor_args": {"youtube": {"player_client": ["android", "ios", "mweb"]}}}]
+    last = None
+    for t in tries:
+        try:
+            with yt.YoutubeDL(base | t) as y:
+                y.download([url])
+            files = [os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("v.") and not f.endswith(".part")]
+            if files:
+                return files[0]
+        except Exception as e:
+            last = e
+    if last:
+        raise last
+    return None
+
+
+def storyboard_sheet(yt, url: str, out: str) -> str | None:
+    """Plan B when the video can't be downloaded: YouTube's storyboard (the preview thumbnails of the timeline)."""
+    import io
+    import requests
+    from PIL import Image, ImageDraw
+    with yt.YoutubeDL({"quiet": True, "no_warnings": True}) as y:
+        info = y.extract_info(url, download=False) or {}
+    sbs = [f for f in info.get("formats") or [] if f.get("format_note") == "storyboard" and f.get("fragments")]
+    if not sbs:
+        return None
+    sb = max(sbs, key=lambda f: (f.get("width") or 0))
+    rows, cols = int(sb.get("rows") or 1), int(sb.get("columns") or 1)
+    tiles, per = [], None
+    for frag in sb["fragments"][:2]:
+        r = requests.get(frag["url"], timeout=30)
+        r.raise_for_status()
+        im = Image.open(io.BytesIO(r.content)).convert("RGB")
+        w, h = im.width // cols, im.height // rows
+        per = per or float(frag.get("duration") or 0) / max(rows * cols, 1)
+        tiles += [im.crop((c * w, rr * h, (c + 1) * w, (rr + 1) * h)) for rr in range(rows) for c in range(cols)]
+    tiles = [t for t in tiles if t.getbbox() and t.convert("L").getextrema()[1] > 12][:7]
+    if len(tiles) < 3:
+        return None
+    w, h = tiles[0].size
+    scale = max(1, 270 // max(w, 1))
+    w, h = w * scale, h * scale
+    sheet = Image.new("RGB", (w * len(tiles), h + 34), "white")
+    d = ImageDraw.Draw(sheet)
+    for i, t in enumerate(tiles):
+        sheet.paste(t.resize((w, h)), (i * w, 34))
+        d.text((i * w + 8, 8), f"~{i * (per or 1):.1f} s", fill="black")
+    sheet.save(out, quality=85)
+    return out
+
+
 def study(video: dict, log=print) -> dict | None:
-    """Download the Short at low quality, analyze its first 12 s frame by frame, delete the file."""
+    """Download the Short at low quality, analyze its first 12 s frame by frame, delete the file. If YouTube won't
+    hand over the video, use its storyboard (lower detail, same timeline)."""
     yt = _ytdlp()
     tmp = tempfile.mkdtemp(prefix="gg_nicho_")
     try:
-        # a Short at the lowest single-file quality is a few MB: no partial download (needs no extra ffmpeg setup)
-        opts = {"quiet": True, "no_warnings": True, "format": "18/worst[height>=360][ext=mp4]/worst[ext=mp4]/worst",
-                "outtmpl": os.path.join(tmp, "v.%(ext)s"), "noplaylist": True, "max_filesize": 40 * 1024 * 1024}
-        with yt.YoutubeDL(opts) as y:
-            y.download([video["url"]])
-        files = [os.path.join(tmp, f) for f in os.listdir(tmp) if not f.endswith(".part")]
-        if not files:
-            return None
-        sheet = contact_sheet(files[0], os.path.join(tmp, "hoja.jpg"))
+        sheet, fuente = None, "video"
+        try:
+            f = _download(yt, video["url"], tmp)
+            sheet = contact_sheet(f, os.path.join(tmp, "hoja.jpg")) if f else None
+        except Exception as e:
+            log(f"  nicho: video no descargable ({str(e)[:90]}); uso su storyboard")
+        if not sheet:
+            sheet, fuente = storyboard_sheet(yt, video["url"], os.path.join(tmp, "hoja.jpg")), "storyboard"
         if not sheet:
             return None
         import goldglitch_claude_cli as CLI
         res = CLI.ask_image_json(ANALYST, f"Video: '{video['titulo']}' ({video['vistas']:,} vistas, {video.get('duracion_s')} s).\n"
                                  + ANALYSIS_SCHEMA, sheet)
-        return {k: video[k] for k in ("id", "titulo", "canal", "vistas", "duracion_s", "url")} | {"analisis": res}
+        return {k: video[k] for k in ("id", "titulo", "canal", "vistas", "duracion_s", "url")} | {"analisis": res, "fuente": fuente}
     except Exception as e:
         log(f"  nicho: no se pudo estudiar '{video.get('titulo', '')[:50]}': {e}")
         return None
