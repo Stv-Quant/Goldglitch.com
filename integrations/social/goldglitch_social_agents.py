@@ -380,6 +380,8 @@ algo que la gente está buscando y discutiendo HOY, con su pregunta que divide, 
   primer_segundo, su estructura y su duración (más o menos 2,5 s por escena) y escribe las escenas para esas técnicas
   (si dice conteo, pon el número en "grande"; si dice comparativa, un lado por escena). Solo la forma: los hechos son
   los de la historia.
+- Si viene "modo_tiktok": cúmplelo por encima de todo (TikTok bloquea lo que parezca apuestas): ni probabilidades
+  de quién gana, ni pronósticos, ni "+18", ni enlaces, ni registro, ni "el modelo acertó".
 - Los textos de cada red (ig, fb, tiktok, yt_title) hablan de la historia, no del modelo. Solo hechos de la historia y
   números de los datos: si no está, no lo digas."""
 

@@ -288,7 +288,10 @@ Shorts. Estudias DOS capas de evidencia:
 Tu trabajo es la traducción: tomar las mecánicas de los videos de millones y aplicarlas a datos de fútbol, con
 gráficos, voz y datos reales (sin personas reales, sin escudos, sin copiar contenido ajeno). Cada regla con su
 evidencia (qué video, cuántas vistas) y la mecánica viral que traduce. Si te sirve, busca en la web qué Shorts y
-TikToks se están haciendo virales esta semana y por qué. Nada de apuestas, cuotas ni dinero."""
+TikToks se están haciendo virales esta semana y por qué (estudios de formatos que rompen en deportes, cuentas grandes
+de fútbol y datos). Aprende también cómo las cuentas grandes hablan de partidos SIN que parezca apuestas: TikTok nos
+bloqueó videos por sus normas, así que en "evitar" deja claro lo que allí se lee como apuestas. Nada de apuestas,
+cuotas ni dinero."""
 
 SYNTH_SCHEMA = """JSON: {"mecanicas_virales":[{"mecanica":"...","videos_de_millones":"cuáles y cuántas vistas","como_la_aplica_egg":"..."}],
 "patrones_gancho":[{"patron":"...","ejemplo_real":"...","evidencia":"video y vistas"}],
