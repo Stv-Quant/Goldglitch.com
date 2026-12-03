@@ -25,6 +25,7 @@ Configuración (líneas en el .env de esta carpeta, junto a GG_INGEST_URL y GG_I
     TIKTOK_CLIENT_SECRET=...
     TIKTOK_PRIVACY=PUBLIC_TO_EVERYONE   cuando TikTok apruebe la auditoría (antes queda SELF_ONLY = privado)
     REDES_PAUSA=1               detiene todo sin desinstalar nada
+    REDES_PAUSAR=tiktok,…       pausa solo esas redes (también: una red por línea en redes_pausa_redes.txt)
 """
 from __future__ import annotations
 
@@ -173,6 +174,20 @@ def remember_shown(st: dict, piece: dict) -> None:
 
 
 MAX_FOLLOW_UPS = 2      # follow-up reels a day (TikTok and Instagram, where the morning picks were shown)
+
+
+PAUSE_FILE = os.path.join(HERE, "redes_pausa_redes.txt")
+
+
+def paused_nets() -> set[str]:
+    """Networks on hold (nothing is published there and no agent opens them): REDES_PAUSAR or redes_pausa_redes.txt."""
+    names = set(re.split(r"[,\s]+", os.environ.get("REDES_PAUSAR", "").lower()))
+    try:
+        with open(PAUSE_FILE, encoding="utf-8") as f:
+            names |= {ln.strip().lower() for ln in f if ln.strip() and not ln.lstrip().startswith("#")}
+    except OSError:
+        pass
+    return names & {"instagram", "facebook", "tiktok", "youtube"}
 
 
 def plan_follow_ups(st: dict, now: datetime) -> int:
@@ -852,7 +867,10 @@ def publish(post: dict, piece: dict, meta: Meta | None, tt: TikTok | None, dry: 
         title = safe_text(str(tx.get("yt_title") or tx.get("reel_hook") or tx.get("cover_title") or "Datos de fútbol"))[:90]
         jobs.append(("youtube", lambda: YT.short(piece["video"], f"{title} #Shorts"[:100], caption(tx, "yt"))))
     nets = post.get("redes") or ["instagram", "facebook", "tiktok", "youtube"]   # each network's audience (plan)
-    jobs = [(n, f) for n, f in jobs if n.split("_")[0] in nets]
+    paused = paused_nets()
+    if paused & set(nets):
+        log(f"  en pausa, no se publica en: {', '.join(sorted(paused & set(nets)))}")
+    jobs = [(n, f) for n, f in jobs if n.split("_")[0] in nets and n.split("_")[0] not in paused]
     for net, fn in jobs:
         if net in done or (net.endswith("_historia") and net.split("_")[0] not in done and not dry):
             continue        # a story only goes up once its post is on the profile
@@ -1214,6 +1232,7 @@ def _tick(dry: bool) -> None:
             nets |= {"tiktok"} if tt else set()
             nets |= {"youtube"} if YT is not None else set()
             nets &= set(post.get("redes") or ["instagram", "facebook", "tiktok", "youtube"])
+            nets -= paused_nets()
             if dry or nets <= set(post.get("done", {})) or post["tries"] >= MAX_TRIES:
                 post["status"] = "done"
                 if post.get("historia") and not dry:
@@ -1239,7 +1258,7 @@ def _tick(dry: bool) -> None:
     if AGENT is not None and not dry and 10 <= now.hour < 22 and time.time() - float(st.get("community_at") or 0) > every * 3600:
         import goldglitch_social_computer as C
         sess = B.brave_sessions(B.load_config())
-        nets = [n for n in ("youtube", "instagram", "facebook", "tiktok") if sess.get(n, n != "youtube")]
+        nets = [n for n in ("youtube", "instagram", "facebook", "tiktok") if sess.get(n, n != "youtube") and n not in paused_nets()]
         res = C.community_round(AGENT, nets, B.load_config().get("facebook_page"), log)
         st["community_at"] = time.time()
         st.setdefault("community", []).append({"at": now.strftime("%Y-%m-%d %H:%M"),
@@ -1409,7 +1428,7 @@ def main() -> int:
                 return 1
             try:
                 sess = B.brave_sessions(B.load_config())
-                nets = [n for n in ("youtube", "instagram", "facebook", "tiktok") if sess.get(n, n != "youtube")]
+                nets = [n for n in ("youtube", "instagram", "facebook", "tiktok") if sess.get(n, n != "youtube") and n not in paused_nets()]
                 for net, (r, d) in C.community_round(AGENT, nets, B.load_config().get("facebook_page"), log).items():
                     log(f"Comunidad · {net}: {r} — {d[:400]}")
                 st = load_json(STATE, {})
