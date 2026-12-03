@@ -237,7 +237,8 @@ Cómo investigas:
    Latinoamérica, polémicas y debates (fichajes, lesiones, DT en duda, clásicos, finales, récords), y partidos grandes de hoy.
 3. Para cada una: la pregunta que divide (dos posturas reales que la gente defiende), y el dato que la respalda. Prefiere
    los datos de "rachas_reales" y "partidos_de_hoy" (son nuestros, verificados); si usas una cifra de la web, pon la fuente.
-4. PLANEA LA PRODUCCIÓN con "libro_del_nicho" (lo que hacen los videos con más vistas del nicho, con evidencia): para cada
+4. PLANEA LA PRODUCCIÓN con "libro_del_nicho": sus "mecanicas_virales" vienen de Shorts de CUALQUIER tema con millones
+   de vistas (qué hace que algo llegue a millones) y el resto, del nicho de fútbol y datos. Para cada
    historia elige la estructura, el tipo de gancho, la duración y las técnicas de animación que mejor la cuentan, y
    nombra la referencia (un video del libro) cuya FORMA se sigue. Nunca copies su contenido.
 5. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje

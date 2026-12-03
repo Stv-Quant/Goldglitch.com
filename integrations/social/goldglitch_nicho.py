@@ -1,4 +1,5 @@
-"""Estudio del nicho: qué videos de fútbol y datos tienen más vistas, cómo están hechos y qué copiar de su FORMA.
+"""Estudio de lo más visto: qué Shorts tienen millones de vistas (de cualquier tema) y cuáles del nicho de fútbol y
+datos, cómo están hechos y qué aprender de su FORMA.
 
 Una vez al día (antes de la pauta):
   1. YouTube Shorts: busca el nicho (datos, estadísticas, curiosidades del fútbol + los temas de hoy) con yt-dlp, sin
@@ -31,7 +32,14 @@ NICHO = os.path.join(HERE, "redes_nicho.json")
 ESTUDIADOS = os.path.join(HERE, "redes_nicho_estudiados.json")
 TTL_H = 20
 MAX_SECS = 75                 # Shorts / vertical
-ANALIZAR = 4                  # top videos studied frame by frame per day
+ANALIZAR = 6                  # videos studied frame by frame per day: half from the viral top, half from the niche
+MILLON = 1_000_000            # "lo más visto de todo": only Shorts with a million views or more
+# The most-viewed short videos in general (any topic): what makes something reach millions, whatever it is about.
+# Each search is sorted by view count (YouTube's own filter), then only Shorts of a million views or more are kept.
+NSFW = re.compile(r"\b(blue film|sexy|hot girl|18\+|onlyfans|bikini|nsfw|desnud\w*|xxx)\b", re.I)
+VIRAL_QUERIES = ["shorts", "#shorts viral", "shorts virales", "viral shorts", "datos curiosos", "sabías que",
+                 "did you know facts", "experimento", "top 5", "antes y después", "reto", "quiz", "storytime",
+                 "fútbol", "football shorts", "messi", "cristiano ronaldo", "mundial", "animation", "explained"]
 CUADROS = (0.0, 0.7, 1.5, 3.0, 5.0, 8.0, 12.0)
 HIGHLIGHTS = re.compile(r"\b(goal|goals|golazo|highlights|resumen|all goals|skills|vs\.? .* \d-\d|\d\s?-\s?\d)\b", re.I)
 QUERIES = ["datos de futbol shorts", "estadisticas futbol shorts", "curiosidades del futbol shorts",
@@ -57,14 +65,16 @@ def save(path: str, data) -> None:
 
 def _ytdlp():
     """yt-dlp, installed on first use and upgraded once a day (YouTube changes often and old versions stop working)."""
-    stamp = os.path.join(HERE, "redes_ytdlp.txt")
+    stamp = os.path.join(HERE, "redes_ytdlp_ejs.txt")    # new name: forces the [default] install once
     today = time.strftime("%Y-%m-%d")
     try:
         fresh = open(stamp, encoding="utf-8").read().strip() == today
     except OSError:
         fresh = False
     if not fresh:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp"], capture_output=True, timeout=300)
+        # [default] brings yt-dlp-ejs: YouTube now needs a JavaScript runtime (Node, which Claude Code already
+        # installed, or Deno) to hand over the real video formats; without it only "format not available" comes back
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "yt-dlp[default]"], capture_output=True, timeout=300)
         try:
             with open(stamp, "w", encoding="utf-8") as f:
                 f.write(today)
@@ -75,23 +85,32 @@ def _ytdlp():
 
 
 # ---------------------------------------------------------------------------------------------------- 1) YouTube
-def youtube_top(queries: list[str], per: int = 30, log=print) -> list[dict]:
-    """Most-viewed vertical videos of the niche (title, channel, views, duration, url)."""
+def youtube_top(queries: list[str], per: int = 30, log=print, by_views: bool = False, min_views: int = 0,
+                skip_highlights: bool = True) -> list[dict]:
+    """Most-viewed vertical videos for these searches (title, channel, views, duration, url). by_views: YouTube's
+    'sort by view count' filter (the all-time most viewed for that search, not the most relevant)."""
+    from urllib.parse import quote_plus
     yt = _ytdlp()
     seen, out = set(), []
-    opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "skip_download": True}
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "skip_download": True,
+            "playlistend": per}
     with yt.YoutubeDL(opts) as y:
         for q in queries:
+            src = (f"https://www.youtube.com/results?search_query={quote_plus(q)}&sp=CAM%253D" if by_views
+                   else f"ytsearch{per}:{q}")
             try:
-                info = y.extract_info(f"ytsearch{per}:{q}", download=False) or {}
+                info = y.extract_info(src, download=False) or {}
             except Exception as e:
                 log(f"  nicho: búsqueda '{q}': {e}")
                 continue
             for e in info.get("entries") or []:
                 vid, views, dur = e.get("id"), e.get("view_count"), e.get("duration")
-                if not vid or vid in seen or not views or (dur and dur > MAX_SECS):
+                if not vid or vid in seen or not views or views < min_views or (dur and dur > MAX_SECS) \
+                        or (by_views and not dur):
                     continue
-                if HIGHLIGHTS.search(e.get("title") or ""):
+                if NSFW.search(e.get("title") or ""):
+                    continue
+                if skip_highlights and HIGHLIGHTS.search(e.get("title") or ""):
                     continue                    # match clips and goal highlights are not our niche (nor our format)
                 seen.add(vid)
                 out.append({"id": vid, "titulo": (e.get("title") or "")[:140], "canal": e.get("channel") or e.get("uploader") or "",
@@ -152,7 +171,7 @@ def _download(yt, url: str, tmp: str) -> str | None:
     """A low-quality copy of the Short. YouTube often serves only separate video streams (no single-file 360p) and some
     clients get no formats at all, so it tries video-only streams and several player clients."""
     base = {"quiet": True, "no_warnings": True, "noplaylist": True, "max_filesize": 60 * 1024 * 1024,
-            "outtmpl": os.path.join(tmp, "v.%(ext)s")}
+            "outtmpl": os.path.join(tmp, "v.%(ext)s"), "js_runtimes": _js_runtimes()}
     tries = [{"format": "bv*[height<=480]/wv*/18/b/w"},
              {"format": "bv*[height<=720]/bv*/b/w", "extractor_args": {"youtube": {"player_client": ["tv", "web_safari"]}}},
              {"format": "bv*/b/w", "extractor_args": {"youtube": {"player_client": ["android", "ios", "mweb"]}}}]
@@ -171,12 +190,22 @@ def _download(yt, url: str, tmp: str) -> str | None:
     return None
 
 
+def _js_runtimes() -> dict:
+    """JavaScript runtimes yt-dlp may use to solve YouTube's player challenges (whichever is installed)."""
+    out = {}
+    for name in ("deno", "node", "bun"):
+        exe = shutil.which(name)
+        if exe:
+            out[name] = {"path": exe}
+    return out or {"deno": {}}
+
+
 def storyboard_sheet(yt, url: str, out: str) -> str | None:
     """Plan B when the video can't be downloaded: YouTube's storyboard (the preview thumbnails of the timeline)."""
     import io
     import requests
     from PIL import Image, ImageDraw
-    with yt.YoutubeDL({"quiet": True, "no_warnings": True}) as y:
+    with yt.YoutubeDL({"quiet": True, "no_warnings": True, "js_runtimes": _js_runtimes()}) as y:
         info = y.extract_info(url, download=False) or {}
     sbs = [f for f in info.get("formats") or [] if f.get("format_note") == "storyboard" and f.get("fragments")]
     if not sbs:
@@ -250,14 +279,19 @@ def network_notes(hours: float = 72) -> list[dict]:
 
 # ---------------------------------------------------------------------------------------------------- 4) synthesis
 SYNTH = """Eres el DIRECTOR CREATIVO de EGG (Goldglitch Stats), cuenta de datos de fútbol en español para TikTok, Reels y
-Shorts. Te entregan la evidencia del nicho: los videos con más vistas (YouTube con vistas reales, y lo que vieron
-nuestros agentes dentro de TikTok, Instagram y Facebook), el análisis cuadro a cuadro de los primeros segundos de los
-más vistos, y nuestro rendimiento (qué despegó y qué murió). Si te sirve, busca en la web más evidencia del nicho.
-Escribe el LIBRO DEL NICHO: lo que hacen los videos que más se ven y cómo lo hacemos nosotros con gráficos, voz y datos
-(sin personas reales, sin escudos, sin copiar contenido ajeno). Cada regla con su evidencia (qué video, cuántas vistas).
-Nada de apuestas, cuotas ni dinero."""
+Shorts. Estudias DOS capas de evidencia:
+1. LO MÁS VISTO DE TODO: Shorts de cualquier tema con un millón de vistas o más (y lo que nuestros agentes ven en
+   TikTok, Instagram y Facebook con más de un millón). De ahí salen las MECÁNICAS de atención que funcionan con
+   cualquier tema: qué pasa en el primer segundo, la promesa que obliga a quedarse, el bucle, el giro, el ritmo, el
+   texto en pantalla, la duración, por qué la gente comenta o comparte.
+2. EL NICHO: fútbol y datos. Qué temas y qué datos le interesan a esta audiencia.
+Tu trabajo es la traducción: tomar las mecánicas de los videos de millones y aplicarlas a datos de fútbol, con
+gráficos, voz y datos reales (sin personas reales, sin escudos, sin copiar contenido ajeno). Cada regla con su
+evidencia (qué video, cuántas vistas) y la mecánica viral que traduce. Si te sirve, busca en la web qué Shorts y
+TikToks se están haciendo virales esta semana y por qué. Nada de apuestas, cuotas ni dinero."""
 
-SYNTH_SCHEMA = """JSON: {"patrones_gancho":[{"patron":"...","ejemplo_real":"...","evidencia":"video y vistas"}],
+SYNTH_SCHEMA = """JSON: {"mecanicas_virales":[{"mecanica":"...","videos_de_millones":"cuáles y cuántas vistas","como_la_aplica_egg":"..."}],
+"patrones_gancho":[{"patron":"...","ejemplo_real":"...","evidencia":"video y vistas"}],
 "estructuras":[{"nombre":"...","tiempos":["0-1 s ...","1-3 s ...","..."],"cuando_usarla":"..."}],
 "tecnicas_animacion":[{"tecnica":"...","como_la_hacemos":"..."}],"duracion_ideal_s":[min,max],"cortes_por_segundo":n,
 "texto_en_pantalla":"reglas","sonidos":["..."],"temas_que_mas_vistas_dan":["..."],
@@ -265,13 +299,14 @@ SYNTH_SCHEMA = """JSON: {"patrones_gancho":[{"patron":"...","ejemplo_real":"..."
 "ideas_de_formato_nuevo":[{"nombre":"...","descripcion":"..."}],"resumen":"3 líneas para el equipo"}"""
 
 
-def synthesize(top: list[dict], studied: list[dict], notes: list[dict], log=print) -> dict:
+def synthesize(top: list[dict], studied: list[dict], notes: list[dict], log=print, viral: list[dict] | None = None) -> dict:
     try:
         import goldglitch_pauta as P
         perf = P.performance()
     except Exception:
         perf = {}
-    evidence = {"youtube_mas_vistos": top[:25], "analisis_cuadro_a_cuadro": studied[-12:],
+    evidence = {"lo_mas_visto_de_todo_youtube_1M_o_mas": (viral or [])[:40], "nicho_futbol_datos_youtube": top[:20],
+                "analisis_cuadro_a_cuadro": studied[-14:],
                 "visto_por_agentes_en_redes": notes, "nuestro_rendimiento": perf}
     task = f"Evidencia:\n{json.dumps(evidence, ensure_ascii=False)[:16000]}\n\n{SYNTH_SCHEMA}"
     import goldglitch_claude_cli as CLI
@@ -310,21 +345,31 @@ def build(log=print, force: bool = False, temas: list[str] | None = None) -> dic
     except Exception as e:
         log(f"  nicho: YouTube no disponible ({e})")
         top = []
+    try:                       # what reaches millions, about anything: the mechanics of attention
+        viral = youtube_top(VIRAL_QUERIES + [str(t) for t in (temas or [])[:2]], per=40, log=log, by_views=True,
+                            min_views=MILLON, skip_highlights=False)
+    except Exception as e:
+        log(f"  nicho: lo más visto de YouTube no disponible ({e})")
+        viral = []
+    log(f"  {len(viral)} Shorts de más de 1 millón de vistas (cualquier tema) · {len(top)} del nicho de fútbol y datos")
     done = load(ESTUDIADOS, [])
     known = {d.get("id") for d in done}
-    for v in [v for v in top if v["id"] not in known][:ANALIZAR]:
+    half = ANALIZAR // 2
+    pick = [v | {"capa": "viral"} for v in viral if v["id"] not in known][:half]
+    pick += [v | {"capa": "nicho"} for v in top if v["id"] not in known and v["id"] not in {p["id"] for p in pick}][:ANALIZAR - len(pick)]
+    for v in pick:
         res = study(v, log)
         if res:
-            done.append(res | {"dia": time.strftime("%Y-%m-%d")})
-            log(f"  estudiado: {v['titulo'][:60]} ({v['vistas']:,} vistas)")
+            done.append(res | {"dia": time.strftime("%Y-%m-%d"), "capa": v["capa"]})
+            log(f"  estudiado ({v['capa']}): {v['titulo'][:60]} ({v['vistas']:,} vistas)")
     done = done[-60:]
     save(ESTUDIADOS, done)
     notes = network_notes()
-    libro = synthesize(top, done, notes, log)
-    out = {"ts": time.time(), "dia": time.strftime("%Y-%m-%d"), "libro": libro, "youtube_top": top[:30],
+    libro = synthesize(top, done, notes, log, viral)
+    out = {"ts": time.time(), "dia": time.strftime("%Y-%m-%d"), "libro": libro, "youtube_top": top[:30], "viral_top": viral[:40],
            "en_redes": notes[-20:], "estudiados_hoy": sum(1 for d in done if d.get("dia") == time.strftime("%Y-%m-%d"))}
     save(NICHO, out)
-    log(f"  libro del nicho listo: {len(top)} videos del nicho, {out['estudiados_hoy']} estudiados cuadro a cuadro hoy, "
+    log(f"  libro listo: {len(viral)} virales de +1M, {len(top)} del nicho, {out['estudiados_hoy']} estudiados cuadro a cuadro hoy, "
         f"{len(notes)} vistos en redes")
     return out
 
@@ -332,7 +377,7 @@ def build(log=print, force: bool = False, temas: list[str] | None = None) -> dic
 def brief(n_refs: int = 6) -> dict:
     """Compact niche book for prompts (pauta, committee, writers)."""
     b = (load(NICHO, {}) or {}).get("libro") or {}
-    keep = ("patrones_gancho", "estructuras", "tecnicas_animacion", "duracion_ideal_s", "cortes_por_segundo",
+    keep = ("mecanicas_virales", "patrones_gancho", "estructuras", "tecnicas_animacion", "duracion_ideal_s", "cortes_por_segundo",
             "texto_en_pantalla", "temas_que_mas_vistas_dan", "evitar", "ideas_de_formato_nuevo", "resumen")
     out = {k: b.get(k) for k in keep if b.get(k)}
     if b.get("referencias"):
