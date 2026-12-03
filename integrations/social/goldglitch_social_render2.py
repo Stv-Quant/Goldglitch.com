@@ -1089,7 +1089,7 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
         f.append((reel_frame(hook or strip_emoji(tx.get("cover_title") or ""), strip_emoji(tx.get("reel_sub") or ""),
                              kicker="Hoy se discute"), 2.2, "punch", tx.get("voz_hook") or hook))
         fx = ("slide", "punch", "slide", "reveal", "shake", "slide")
-        for i, e in enumerate([e for e in tx["historia_escenas"] if isinstance(e, dict)][:6]):
+        for i, e in enumerate([e for e in tx["historia_escenas"] if isinstance(e, dict)][:8]):
             big, small = strip_emoji(str(e.get("grande") or "")), strip_emoji(str(e.get("chico") or ""))
             if not big:
                 continue

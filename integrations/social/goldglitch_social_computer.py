@@ -516,10 +516,14 @@ Tu trabajo: hacer que la comunidad sienta que hay alguien de verdad del otro lad
 - Prohibido: mensajes directos, seguir o dejar de seguir, borrar o reportar, cambiar configuraciones, abrir enlaces de
   comentarios, publicar contenido nuevo salvo lo que diga la tarea.
 - Usa la herramienta escribir para tus respuestas (las escribes tú, en el momento).
-MIRAR TENDENCIAS (después de responder, máximo 5 minutos, SOLO MIRAR): busca qué está en tendencia HOY en fútbol en
-esta red (Explorar / Para ti / Shorts / #futbol, #futbolcolombiano, #champions y los temas del día) y observa qué
-formatos, ganchos, datos y sonidos se repiten en lo que más se ve. NO des me gusta, NO comentes, NO sigas ni escribas
-nada en publicaciones de otras cuentas: solo observar y anotar.
+INVESTIGAR EL NICHO (después de responder, máximo 8 minutos, SOLO MIRAR): usa el BUSCADOR de esta red (pestaña de
+videos) con 3 búsquedas: "datos de fútbol", "estadísticas fútbol" o "curiosidades del fútbol", y el tema de fútbol más
+fuerte de hoy (un clásico, una final, un fichaje, un jugador). Mira los videos de OTRAS cuentas con más vistas (ignora
+easygoldglitch y lo que el algoritmo te muestre de nosotros) y anota los 6 a 10 con más vistas: cuenta, vistas tal como
+se ven, el gancho (texto en pantalla o primera frase), duración aproximada, formato (persona a cámara, texto sobre
+video, animación, ranking, comparativa…), cómo está editado (cortes por segundo, zooms, subtítulos palabra a palabra,
+transiciones, gráficos animados) y el sonido. Abre 2 o 3 de los más vistos y mira sus primeros 5 segundos con atención.
+NO des me gusta, NO comentes, NO sigas ni escribas nada en publicaciones de otras cuentas: solo observar y anotar.
 MÉTRICAS (para el equipo de datos): revisa también las métricas visibles de las últimas 5 publicaciones de esta red
 (reproducciones o vistas, me gusta, comentarios, compartidos y guardados si se ven; en YouTube Studio y TikTok Studio están
 en la lista de contenido; en Instagram en cada publicación o en "Ver estadísticas"). Solo lee, no cambies nada.
@@ -527,8 +531,9 @@ Al final usa terminar con estado "publicado" y en detalle: cuántas respuestas, 
 frecuentes de la comunidad, y una última línea que empiece exactamente con METRICAS: seguida de un JSON
 [{"publicacion": "título o primeras palabras", "fecha": "como se vea", "vistas": n, "likes": n, "comentarios": n,
 "compartidos": n, "guardados": n}] (usa null si no se ve), y otra línea que empiece exactamente con TENDENCIAS:
-seguida de un JSON {"temas": [...], "ganchos": [...], "formatos": [...], "sonidos": [...], "comentarios_fuera": n}
-con lo que viste en tendencia (frases cortas, sin inventar). Si no hay comentarios nuevos, termina igual."""
+seguida de un JSON {"temas": [...], "ganchos": [...], "formatos": [...], "sonidos": [...], "comentarios_fuera": n,
+"videos_top": [{"busqueda": "...", "cuenta": "...", "vistas": "como se vea", "gancho": "...", "duracion_s": n,
+"formato": "...", "edicion": "...", "sonido": "..."}]} con lo que viste (frases cortas, sin inventar). Si no hay comentarios nuevos, termina igual."""
 
 COMMUNITY_TASKS = {
     "youtube": ("https://studio.youtube.com/", "En YouTube Studio > 'Comentarios' (menú izquierdo), pestaña 'Sin respuesta' / "
@@ -580,19 +585,21 @@ TREND_NOTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redes_te
 def save_trend_notes(net: str, detail: str) -> int:
     """What the community agents saw trending on each network (topics, hooks, formats, sounds) → the writers use it."""
     import re as _re
-    m = _re.search(r"TENDENCIAS:\s*(\{.*?\})\s*$", detail or "", _re.S | _re.M)
+    m = _re.search(r"TENDENCIAS:\s*(\{)", detail or "")
     if not m:
         return 0
-    try:
-        row = json.loads(m.group(1))
+    try:                                   # raw_decode: the JSON may span lines and nest objects
+        row, _ = json.JSONDecoder().raw_decode(detail[m.start(1):])
     except ValueError:
+        return 0
+    if not isinstance(row, dict):
         return 0
     try:
         data = json.load(open(TREND_NOTES, encoding="utf-8"))
     except (OSError, ValueError):
         data = []
     data = (data + [{"red": net, "visto": time.strftime("%Y-%m-%d %H:%M"),
-                     **{k: row.get(k) for k in ("temas", "ganchos", "formatos", "sonidos", "comentarios_fuera")}}])[-120:]
+                     **{k: row.get(k) for k in ("temas", "ganchos", "formatos", "sonidos", "comentarios_fuera", "videos_top")}}])[-120:]
     with open(TREND_NOTES, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     return 1

@@ -186,13 +186,24 @@ def encaja(fid: str, tema: str | None) -> bool:
     return not tema or tema in TEMAS.get(fid, TODOS)
 
 
-def elegir(st: dict | None, tag: str, tema: str | None = None) -> str:
-    """Weighted pick (clickbait first) among the formats that fit this video's theme, never one of the last 12 used."""
+def _words(s: str) -> set[str]:
+    import re
+    import unicodedata
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(s or "").lower()) if not unicodedata.combining(c))
+    return {w for w in re.findall(r"[a-z]{4,}", s)}
+
+
+def elegir(st: dict | None, tag: str, tema: str | None = None, estilo: str | None = None) -> str:
+    """Weighted pick (clickbait first) among the formats that fit this video's theme, never one of the last 12 used.
+    estilo: the researched production plan (techniques of the niche's top videos): formats whose brief matches it
+    weigh much more."""
     recent = list((st or {}).get("formatos_recientes") or [])[-12:]
     fit = [f for f in FORMATOS if encaja(f["id"], tema)] or FORMATOS
     cands = [f for f in fit if f["id"] not in recent] or fit
     rng = random.Random(int(hashlib.md5(f"fmt|{tag}".encode()).hexdigest()[:8], 16))
-    w = [FAMILIAS[f["familia"]][1] * f["peso"] for f in cands]
+    want = _words(estilo) if estilo else set()
+    match = lambda f: len(want & _words(f["brief"] + " " + f["familia"] + " " + f["id"].replace("_", " "))) if want else 0
+    w = [FAMILIAS[f["familia"]][1] * f["peso"] * (1 + 3 * match(f)) for f in cands]
     fid = rng.choices(cands, weights=w, k=1)[0]["id"]
     if st is not None:
         st["formatos_recientes"] = (recent + [fid])[-30:]

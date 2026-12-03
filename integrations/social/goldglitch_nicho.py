@@ -1,0 +1,274 @@
+"""Estudio del nicho: qué videos de fútbol y datos tienen más vistas, cómo están hechos y qué copiar de su FORMA.
+
+Una vez al día (antes de la pauta):
+  1. YouTube Shorts: busca el nicho (datos, estadísticas, curiosidades del fútbol + los temas de hoy) con yt-dlp, sin
+     cuenta ni API, y ordena por vistas (solo videos verticales de hasta 75 s).
+  2. Mira los primeros 12 segundos de los 4 más vistos que aún no se han estudiado (baja el Short en baja calidad): saca cuadros (0 s, 0,7 s, 1,5 s,
+     3 s, 5 s, 8 s, 12 s), arma una hoja de contactos y la analiza Claude: gancho visual, texto en pantalla, cortes por
+     segundo, técnicas de animación, estructura. El video se borra al terminar: solo se guarda el análisis.
+  3. Suma lo que los agentes vieron dentro de TikTok, Instagram y Facebook (los videos más vistos del nicho que anotan
+     en su ronda) y nuestro propio rendimiento.
+  4. Claude (con búsqueda web) lo sintetiza en el LIBRO DEL NICHO (redes_nicho.json): patrones de gancho, estructuras con
+     tiempos, técnicas de animación, duración y ritmo, sonidos, referencias con vistas, qué evitar e ideas de formato.
+La pauta y el comité planean con ese libro; nunca se copia contenido ajeno, solo se aprende la forma.
+
+    python goldglitch_nicho.py            # muestra el libro de hoy (lo arma si no existe)
+    python goldglitch_nicho.py --forzar   # lo vuelve a armar
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NICHO = os.path.join(HERE, "redes_nicho.json")
+ESTUDIADOS = os.path.join(HERE, "redes_nicho_estudiados.json")
+TTL_H = 20
+MAX_SECS = 75                 # Shorts / vertical
+ANALIZAR = 4                  # top videos studied frame by frame per day
+CUADROS = (0.0, 0.7, 1.5, 3.0, 5.0, 8.0, 12.0)
+QUERIES = ["datos de futbol shorts", "estadisticas futbol shorts", "curiosidades del futbol shorts",
+           "sabias que futbol shorts", "futbol colombiano datos shorts", "records del futbol shorts",
+           "rachas futbol shorts", "quien gana hoy futbol shorts"]
+
+
+def load(path: str, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(path: str, data) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def _ytdlp():
+    try:
+        import yt_dlp
+        return yt_dlp
+    except ImportError:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp"], capture_output=True, timeout=300)
+        import yt_dlp
+        return yt_dlp
+
+
+# ---------------------------------------------------------------------------------------------------- 1) YouTube
+def youtube_top(queries: list[str], per: int = 30, log=print) -> list[dict]:
+    """Most-viewed vertical videos of the niche (title, channel, views, duration, url)."""
+    yt = _ytdlp()
+    seen, out = set(), []
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "skip_download": True}
+    with yt.YoutubeDL(opts) as y:
+        for q in queries:
+            try:
+                info = y.extract_info(f"ytsearch{per}:{q}", download=False) or {}
+            except Exception as e:
+                log(f"  nicho: búsqueda '{q}': {e}")
+                continue
+            for e in info.get("entries") or []:
+                vid, views, dur = e.get("id"), e.get("view_count"), e.get("duration")
+                if not vid or vid in seen or not views or (dur and dur > MAX_SECS):
+                    continue
+                seen.add(vid)
+                out.append({"id": vid, "titulo": (e.get("title") or "")[:140], "canal": e.get("channel") or e.get("uploader") or "",
+                            "vistas": int(views), "duracion_s": dur, "busqueda": q,
+                            "url": f"https://www.youtube.com/shorts/{vid}"})
+    return sorted(out, key=lambda x: -x["vistas"])
+
+
+# ---------------------------------------------------------------------------------------------------- 2) frames
+def _ffmpeg() -> str:
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return shutil.which("ffmpeg") or "ffmpeg"
+
+
+def contact_sheet(video: str, out: str) -> str | None:
+    """7 frames of the first 12 s, side by side with their timestamps."""
+    from PIL import Image, ImageDraw
+    tmp = tempfile.mkdtemp(prefix="gg_nicho_")
+    frames = []
+    try:
+        for i, t in enumerate(CUADROS):
+            fp = os.path.join(tmp, f"{i}.jpg")
+            subprocess.run([_ffmpeg(), "-y", "-ss", str(t), "-i", video, "-frames:v", "1", "-vf", "scale=270:-2", "-q:v", "4", fp],
+                           capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if os.path.exists(fp):
+                frames.append((t, Image.open(fp).convert("RGB")))
+        if len(frames) < 3:
+            return None
+        w, h = frames[0][1].size
+        sheet = Image.new("RGB", (w * len(frames), h + 34), "white")
+        d = ImageDraw.Draw(sheet)
+        for i, (t, im) in enumerate(frames):
+            sheet.paste(im.resize((w, h)), (i * w, 34))
+            d.text((i * w + 8, 8), f"{t:.1f} s", fill="black")
+        sheet.save(out, quality=85)
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+ANALYST = """Eres analista de video corto (TikTok, Reels, Shorts) especializado en fútbol. Te muestran una hoja con 7 cuadros
+de los primeros 12 segundos de un video del nicho con muchas vistas (arriba el segundo de cada cuadro). Describe su
+FORMA para aprender de ella (no su contenido para copiarlo): qué pasa en el primer segundo, qué texto hay en pantalla y
+cómo está puesto, el ritmo de cortes, las técnicas de animación y edición que se ven (con vocabulario preciso: zoom de
+golpe, subtítulos palabra por palabra, conteo de número, barra de progreso, pantalla dividida, flechas/círculos,
+stagger, shake, máscara/reveal, cámara 2.5D, persona a cámara, foto recortada, etc.) y la estructura."""
+
+ANALYSIS_SCHEMA = """Responde con JSON: {"primer_segundo":"qué se ve y qué dice","texto_en_pantalla":"tamaño, posición, estilo",
+"cortes_por_segundo":n,"tecnicas":["..."],"estructura":["0-1 s ...","1-4 s ...","4-12 s ..."],"formato":"persona a cámara |
+texto sobre video | animación | ranking | comparativa | otro","por_que_retiene":"una frase","copiable_por_egg":"qué técnica
+podemos hacer con gráficos y voz, sin personas reales ni escudos"}"""
+
+
+def study(video: dict, log=print) -> dict | None:
+    """Download the Short at low quality, analyze its first 12 s frame by frame, delete the file."""
+    yt = _ytdlp()
+    tmp = tempfile.mkdtemp(prefix="gg_nicho_")
+    try:
+        # a Short at the lowest single-file quality is a few MB: no partial download (needs no extra ffmpeg setup)
+        opts = {"quiet": True, "no_warnings": True, "format": "18/worst[height>=360][ext=mp4]/worst[ext=mp4]/worst",
+                "outtmpl": os.path.join(tmp, "v.%(ext)s"), "noplaylist": True, "max_filesize": 40 * 1024 * 1024}
+        with yt.YoutubeDL(opts) as y:
+            y.download([video["url"]])
+        files = [os.path.join(tmp, f) for f in os.listdir(tmp) if not f.endswith(".part")]
+        if not files:
+            return None
+        sheet = contact_sheet(files[0], os.path.join(tmp, "hoja.jpg"))
+        if not sheet:
+            return None
+        import goldglitch_claude_cli as CLI
+        res = CLI.ask_image_json(ANALYST, f"Video: '{video['titulo']}' ({video['vistas']:,} vistas, {video.get('duracion_s')} s).\n"
+                                 + ANALYSIS_SCHEMA, sheet)
+        return {k: video[k] for k in ("id", "titulo", "canal", "vistas", "duracion_s", "url")} | {"analisis": res}
+    except Exception as e:
+        log(f"  nicho: no se pudo estudiar '{video.get('titulo', '')[:50]}': {e}")
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------------------------------- 3) networks
+def network_notes(hours: float = 72) -> list[dict]:
+    """Most-viewed niche videos our screen agents noted inside each network."""
+    rows = load(os.path.join(HERE, "redes_tendencias_vistas.json"), [])
+    cut = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - hours * 3600))
+    out = []
+    for r in rows:
+        if (r.get("visto") or "") < cut:
+            continue
+        for v in r.get("videos_top") or []:
+            if isinstance(v, dict) and not re.search(r"easygoldglitch|goldglitch", str(v.get("cuenta") or ""), re.I):
+                out.append({"red": r.get("red"), **{k: v.get(k) for k in ("cuenta", "vistas", "gancho", "duracion_s", "formato", "edicion", "sonido", "busqueda")}})
+    return out[-40:]
+
+
+# ---------------------------------------------------------------------------------------------------- 4) synthesis
+SYNTH = """Eres el DIRECTOR CREATIVO de EGG (Goldglitch Stats), cuenta de datos de fútbol en español para TikTok, Reels y
+Shorts. Te entregan la evidencia del nicho: los videos con más vistas (YouTube con vistas reales, y lo que vieron
+nuestros agentes dentro de TikTok, Instagram y Facebook), el análisis cuadro a cuadro de los primeros segundos de los
+más vistos, y nuestro rendimiento (qué despegó y qué murió). Si te sirve, busca en la web más evidencia del nicho.
+Escribe el LIBRO DEL NICHO: lo que hacen los videos que más se ven y cómo lo hacemos nosotros con gráficos, voz y datos
+(sin personas reales, sin escudos, sin copiar contenido ajeno). Cada regla con su evidencia (qué video, cuántas vistas).
+Nada de apuestas, cuotas ni dinero."""
+
+SYNTH_SCHEMA = """JSON: {"patrones_gancho":[{"patron":"...","ejemplo_real":"...","evidencia":"video y vistas"}],
+"estructuras":[{"nombre":"...","tiempos":["0-1 s ...","1-3 s ...","..."],"cuando_usarla":"..."}],
+"tecnicas_animacion":[{"tecnica":"...","como_la_hacemos":"..."}],"duracion_ideal_s":[min,max],"cortes_por_segundo":n,
+"texto_en_pantalla":"reglas","sonidos":["..."],"temas_que_mas_vistas_dan":["..."],
+"referencias":[{"titulo":"...","url":"...","vistas":n,"que_aprender":"..."}],"evitar":["..."],
+"ideas_de_formato_nuevo":[{"nombre":"...","descripcion":"..."}],"resumen":"3 líneas para el equipo"}"""
+
+
+def synthesize(top: list[dict], studied: list[dict], notes: list[dict], log=print) -> dict:
+    try:
+        import goldglitch_pauta as P
+        perf = P.performance()
+    except Exception:
+        perf = {}
+    evidence = {"youtube_mas_vistos": top[:25], "analisis_cuadro_a_cuadro": studied[-12:],
+                "visto_por_agentes_en_redes": notes, "nuestro_rendimiento": perf}
+    task = f"Evidencia:\n{json.dumps(evidence, ensure_ascii=False)[:16000]}\n\n{SYNTH_SCHEMA}"
+    import goldglitch_claude_cli as CLI
+    if CLI.available():
+        try:
+            return CLI.ask_json_web(SYNTH, task, timeout=900)
+        except Exception as e:
+            log(f"  nicho: síntesis con Claude Code falló ({e})")
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if key:
+        try:
+            import anthropic
+            from goldglitch_social_agents import MODEL
+            msg = anthropic.Anthropic(api_key=key).messages.create(
+                model=MODEL, max_tokens=6000, system=SYNTH + "\n\nResponde SOLO con el JSON.",
+                messages=[{"role": "user", "content": task}])
+            text = "".join(getattr(b, "text", "") for b in msg.content if getattr(b, "type", "") == "text")
+            return json.loads(text[text.find("{"): text.rfind("}") + 1])
+        except Exception as e:
+            log(f"  nicho: síntesis por API falló ({e})")
+    # no AI: at least the evidence, ranked
+    return {"referencias": [{"titulo": v["titulo"], "url": v["url"], "vistas": v["vistas"], "que_aprender": ""} for v in top[:10]],
+            "tecnicas_animacion": [{"tecnica": t, "como_la_hacemos": ""} for s in studied
+                                   for t in ((s.get("analisis") or {}).get("tecnicas") or [])][:12],
+            "resumen": "Libro sin síntesis (sin IA disponible): solo la evidencia ordenada por vistas."}
+
+
+def build(log=print, force: bool = False, temas: list[str] | None = None) -> dict:
+    cur = load(NICHO, {})
+    if not force and time.time() - float(cur.get("ts") or 0) < TTL_H * 3600 and cur.get("libro"):
+        return cur
+    log("Estudio del nicho: videos más vistos, cómo están hechos y qué aprender de su forma")
+    queries = QUERIES + [f"{t} shorts" for t in (temas or [])[:3]]
+    try:
+        top = youtube_top(queries, log=log)
+    except Exception as e:
+        log(f"  nicho: YouTube no disponible ({e})")
+        top = []
+    done = load(ESTUDIADOS, [])
+    known = {d.get("id") for d in done}
+    for v in [v for v in top if v["id"] not in known][:ANALIZAR]:
+        res = study(v, log)
+        if res:
+            done.append(res | {"dia": time.strftime("%Y-%m-%d")})
+            log(f"  estudiado: {v['titulo'][:60]} ({v['vistas']:,} vistas)")
+    done = done[-60:]
+    save(ESTUDIADOS, done)
+    notes = network_notes()
+    libro = synthesize(top, done, notes, log)
+    out = {"ts": time.time(), "dia": time.strftime("%Y-%m-%d"), "libro": libro, "youtube_top": top[:30],
+           "en_redes": notes[-20:], "estudiados_hoy": sum(1 for d in done if d.get("dia") == time.strftime("%Y-%m-%d"))}
+    save(NICHO, out)
+    log(f"  libro del nicho listo: {len(top)} videos del nicho, {out['estudiados_hoy']} estudiados cuadro a cuadro hoy, "
+        f"{len(notes)} vistos en redes")
+    return out
+
+
+def brief(n_refs: int = 6) -> dict:
+    """Compact niche book for prompts (pauta, committee, writers)."""
+    b = (load(NICHO, {}) or {}).get("libro") or {}
+    keep = ("patrones_gancho", "estructuras", "tecnicas_animacion", "duracion_ideal_s", "cortes_por_segundo",
+            "texto_en_pantalla", "temas_que_mas_vistas_dan", "evitar", "ideas_de_formato_nuevo", "resumen")
+    out = {k: b.get(k) for k in keep if b.get(k)}
+    if b.get("referencias"):
+        out["referencias"] = b["referencias"][:n_refs]
+    return out
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, HERE)
+    print(json.dumps(build(force="--forzar" in sys.argv), ensure_ascii=False, indent=1)[:6000])
