@@ -177,6 +177,30 @@ MAX_FOLLOW_UPS = 2      # follow-up reels a day (TikTok and Instagram, where the
 
 
 PAUSE_FILE = os.path.join(HERE, "redes_pausa_redes.txt")
+# TikTok blocked videos for its community guidelines (Dec 2026): it restricts anything that reads as gambling. In safe
+# mode TikTok only gets researched stories, records and streaks: no picks, no "who wins" percentages, no results of
+# predictions, no "+18", no site, no link, no sign-up. Set REDES_TIKTOK_SEGURO=0 to turn it off.
+TIKTOK_SAFE = os.environ.get("REDES_TIKTOK_SEGURO", "1") != "0"
+TT_SAFE_SIGN = ["¿Tú qué opinas? Te leo en comentarios.", "Guárdalo para la próxima discusión con tus amigos.",
+                "Sígueme para más datos de fútbol.", "Mándaselo al que siempre dice lo contrario."]
+TT_RISKY = re.compile(r"https?://|easygoldglitch\.com|\+\s?18|pron[oó]stic|\bpicks?\b|apuest|cuotas?\b|registr|"
+                      r"enlace|\blink\b|\bbio\b|gratis|seg[uú]n el modelo|el modelo (le )?da|probabilidad|\d\s?%", re.I)
+
+
+def tiktok_clean(body: str) -> str:
+    """Drop every sentence that reads as betting or as an ad (whole sentences, so nothing is left half-cut)."""
+    out = []
+    for line in str(body or "").split("\n"):
+        parts = re.split(r"(?<=[.!?…])\s+", line)
+        kept = [p for p in parts if p.strip() and not TT_RISKY.search(p)]
+        out.append(" ".join(kept))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def tiktok_unsafe_piece(post: dict) -> bool:
+    """Prediction pieces (picks, results of the model, follow-ups of a pick) never go to TikTok in safe mode."""
+    topic = str(post.get("topic") or "").lower()
+    return TIKTOK_SAFE and (post.get("type") in ("picks_dia", "resultados", "nba") or topic.startswith(("result", "seguimiento")))
 
 
 def paused_nets() -> set[str]:
@@ -213,7 +237,7 @@ def plan_follow_ups(st: dict, now: datetime) -> int:
         if f"{r.get('matchId')}|{(r.get('label') or '').lower()}" in keys:
             r["seguido"] = True
     at = (now + timedelta(minutes=3)).strftime("%H:%M")
-    st.setdefault("plan", []).append({"type": "reel", "time": at, "topic": "seguimiento", "redes": ["tiktok", "instagram"],
+    st.setdefault("plan", []).append({"type": "reel", "time": at, "topic": "seguimiento", "redes": ["instagram"] if TIKTOK_SAFE else ["tiktok", "instagram"],
                                       "angle": "Te dimos este dato antes del partido: así le fue (acierto o fallo, sin esconder nada)",
                                       "seguimiento": keys, "obligatorio": "seguimiento"})
     st["seguimiento_ts"] = time.time()
@@ -386,6 +410,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         if not hist:
             raise SkipPiece("la historia de la pauta ya no está y no hay otra")
     V.set_style(G.art_for(now.strftime("%Y-%m-%d")))       # Martina's art direction for today
+    tt_safe = TIKTOK_SAFE and list(post.get("redes") or []) == ["tiktok"]
+    V.set_safe(tt_safe)
     focus = (post.get("liga") or "").strip()
     seo = G.seo_for(now.strftime("%Y-%m-%d"))
     post = {**post, "seo": seo}
@@ -422,7 +448,10 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         rows = []
         data = {"historia": hist, "historial": facts["record"], "enfoque": HISTORIA_ENFOQUE}
         if hist.get("plan"):
-            data["plan_produccion"] = hist["plan"]       # how the niche's most-viewed videos tell this kind of story
+            data["plan_produccion"] = hist["plan"]
+        if tt_safe:
+            data.pop("partido_hoy", None)        # no "who wins" percentages on TikTok
+            data["modo_tiktok"] = TIKTOK_SAFE_BRIEF       # how the niche's most-viewed videos tell this kind of story
         game = _story_match(hist, fresh or facts.get("upcoming") or [])
         if game:
             x12 = {n: round(q * 100) for n, q, _ in V.x12_parts(game)}
@@ -576,6 +605,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     V.set_look(look)
     tx["_redes"] = list(post.get("redes") or [])
     tx["_historia"] = bool(hist)
+    tx["_tiktok_seguro"] = tt_safe
     V.set_bg(*illustrations(post, tx, tag))
     shown_keys = [match_key(r) for r in rows] if reel_of in ("picks_dia", "nba") else []
     shown_rows = [{k: r.get(k) for k in ("matchId", "league", "home", "away", "label", "p", "kickoffAt")}
@@ -637,6 +667,12 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
 
 
 ANCHOR_P = float(os.environ.get("REDES_ANCLA_P", "0.85"))
+TIKTOK_SAFE_BRIEF = (
+    "TIKTOK (normas estrictas sobre apuestas): nada de probabilidades de quién gana, pronósticos, picks, predicciones, "
+    "aciertos del modelo, '+18', sitio web, enlaces ni registro. Solo la historia, datos históricos verificables (rachas, "
+    "récords, goles, minutos) y la pregunta al público. Ganchos que más rompen en deportes: hablarle al espectador "
+    "('tú'), adelantar una historia ('nadie te contó que...') o una afirmación que sorprenda, con movimiento desde el "
+    "primer cuadro. Cierre: comenta y sigue la cuenta.")
 HISTORIA_ENFOQUE = (
     "PIEZA DE INVESTIGACIÓN: la pieza ES la historia de 'historia' (algo que la gente está buscando y discutiendo hoy). "
     "Abre con el conflicto o la pregunta que divide (usa uno de historia.ganchos o uno mejor, sin porcentaje), cuenta "
@@ -819,6 +855,10 @@ def caption(tx: dict, key: str) -> str:
             seen.add(h.lower())
             tags.append(h)
     h = int(hashlib.md5(body.encode()).hexdigest()[:6], 16)
+    if key == "tiktok" and TIKTOK_SAFE:                   # no site, no sign-up, nothing that reads as betting
+        body = tiktok_clean(body) or "Datos de fútbol"
+        return f"{body}\n\n{TT_SAFE_SIGN[h % len(TT_SAFE_SIGN)]}\n\n" + " ".join(
+            "#" + t for t in [t for t in tags if not re.search(r"pron|pick|apuest|bet|cuota|tip", t, re.I)][:5])
     if not re.search(r"gratis|gratuit", body, re.I):      # always invite to sign up, in a rotating line
         pool = SIGNATURES.get(key, SIGNATURES["ig"])
         body += "\n\n" + pool[h % len(pool)]
@@ -870,6 +910,9 @@ def publish(post: dict, piece: dict, meta: Meta | None, tt: TikTok | None, dry: 
     paused = paused_nets()
     if paused & set(nets):
         log(f"  en pausa, no se publica en: {', '.join(sorted(paused & set(nets)))}")
+    if tiktok_unsafe_piece(post) and "tiktok" in nets:
+        paused = paused | {"tiktok"}
+        log("  TikTok en modo seguro: las piezas de pronósticos no van a TikTok")
     jobs = [(n, f) for n, f in jobs if n.split("_")[0] in nets and n.split("_")[0] not in paused]
     for net, fn in jobs:
         if net in done or (net.endswith("_historia") and net.split("_")[0] not in done and not dry):
@@ -892,7 +935,7 @@ def publish(post: dict, piece: dict, meta: Meta | None, tt: TikTok | None, dry: 
 
 def first_comment(net: str, ref, post: dict, client) -> None:
     """Right after a post goes up: the first comment invites to sign up (pinned where the network allows)."""
-    if net not in FIRST_COMMENT or client is None or not hasattr(client, "first_comment"):
+    if net not in FIRST_COMMENT or client is None or not hasattr(client, "first_comment") or (net == "tiktok" and TIKTOK_SAFE):
         return
     done = post.setdefault("done", {})
     if done.get(net + "_comentario") or os.environ.get("REDES_PRIMER_COMENTARIO", "1") == "0":
@@ -1232,7 +1275,7 @@ def _tick(dry: bool) -> None:
             nets |= {"tiktok"} if tt else set()
             nets |= {"youtube"} if YT is not None else set()
             nets &= set(post.get("redes") or ["instagram", "facebook", "tiktok", "youtube"])
-            nets -= paused_nets()
+            nets -= paused_nets() | ({"tiktok"} if tiktok_unsafe_piece(post) else set())
             if dry or nets <= set(post.get("done", {})) or post["tries"] >= MAX_TRIES:
                 post["status"] = "done"
                 if post.get("historia") and not dry:

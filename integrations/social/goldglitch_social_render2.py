@@ -557,6 +557,13 @@ def top_bar(right: str, accent: str | None = None) -> str:
             f"color:{accent};text-transform:uppercase'>{esc(strip_emoji(right))}</div></div>")
 
 
+SAFE = {"on": False}     # TikTok-safe render: no site, no "+18", no "probabilidad" disclaimer on screen
+
+
+def set_safe(on: bool) -> None:
+    SAFE["on"] = bool(on)
+
+
 FOOT = ("<div class='foot' style='border-top:1px solid rgba(212,175,55,.25);padding-top:18px'><span style='letter-spacing:.12em'>"
         "GOLDGLITCH STATS · easygoldglitch.com</span><span>Probabilidad, no certeza · +18</span></div>")
 
@@ -949,7 +956,7 @@ def reel_frame(big: str, small: str = "", color: str = "#f3ecdc", accent: str | 
           <div data-m='small' style='font-size:58px;font-weight:800;margin-top:44px;color:#e9e1cf;line-height:1.2;text-shadow:0 8px 30px rgba(0,0,0,.7)'>{esc(small)}</div>
         </div>{chart}
       </div>
-      <div class='foot' style='font-size:30px;margin-top:0;margin-bottom:22px'><span>easygoldglitch.com</span><span>{foot or "+18 · probabilidad ≠ certeza"}</span></div>""",
+      <div class='foot' style='font-size:30px;margin-top:0;margin-bottom:22px'><span>{"@easygoldglitch" if SAFE["on"] else "easygoldglitch.com"}</span><span>{"datos de fútbol" if SAFE["on"] else (foot or "+18 · probabilidad ≠ certeza")}</span></div>""",
                 w, h, accent, watermark=top if top and top != "Goldglitch" else "")
 
 
@@ -982,6 +989,10 @@ def brand_intro() -> tuple:
 def brand_outro(nets: list[str], line: str = "") -> tuple:
     """Every video ends inviting to sign up (free) on the site, with the link in the first comment."""
     net = nets[0] if len(nets) == 1 else ""
+    if SAFE["on"]:          # TikTok: no site, no sign-up, no link: follow + comment
+        say = line or "Si te sirvió, seguinos para más datos de fútbol. Y contanos en los comentarios qué pensás."
+        return (reel_frame("SEGUINOS", "más datos de fútbol cada día · contanos qué pensás", color="#e7c25a",
+                           kicker="@easygoldglitch", glitch=False, foot="datos de fútbol"), 2.6, "punch", say)
     follow = "Suscribite" if net == "youtube" else "Seguinos"
     where = "el enlace está en la página" if net == "facebook" else "el enlace está en el primer comentario"
     say = line or (f"Sin opiniones, sin humo: solo datos. El historial es público, aciertos y fallos. Y es gratis: te registrás "

@@ -113,7 +113,9 @@ CITAS FIJAS (el sistema las agrega, no las planees): 07:30 picks del día (Insta
 (Instagram y Facebook). Además, el sistema publica solo el seguimiento de cada dato mostrado ("así le fue").
 MENOS Y MEJORES: con 16 videos diarios la mediana fue de 76 vistas; la única pieza que despegó (588) fue una noticia del
 día con una pregunta al público y sin porcentaje. Por eso el volumen es bajo y cada pieza se gana su lugar:
-TikTok 4 piezas propias al día, Facebook 2, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
+TikTok 3 piezas propias al día, Facebook 2, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
+TIKTOK EN MODO SEGURO (bloqueó videos por sus normas, que restringen todo lo que parezca apuestas): en TikTok solo
+historias, récords y rachas; nada de picks, probabilidades de quién gana, resultados del modelo, "+18" ni enlaces.
 INVESTIGACIÓN PRIMERO: en el contexto viene "pauta_del_dia": 3 a 5 historias que la gente está buscando y discutiendo HOY,
 cada una con su pregunta que divide, sus dos posturas y el dato real que aporta EGG. CADA publicación propia nace de una
 de esas historias y lleva su "historia" (h1, h2…). Si no está en la pauta, no se publica. Una misma historia puede ir en
@@ -154,7 +156,7 @@ y prioriza lo que genera guardados, compartidos y comentarios.
 Cómo trabajas en la reunión:
 1. Mira las métricas y el historial (ver_metricas, ver_historial).
 2. Consulta a los especialistas que aporten (consultar). La empresa son 10 agentes fijos: no contrates ni despidas.
-3. Decide el plan de HOY con definir_plan: TikTok 4, Facebook 2, YouTube 3 e Instagram 1 piezas propias (cada una con
+3. Decide el plan de HOY con definir_plan: TikTok 3 (modo seguro), Facebook 2, YouTube 3 e Instagram 1 piezas propias (cada una con
    "redes" de UNA red y su "historia" de la pauta), horas 07:00–23:00 separadas al menos 60 min en la misma red, cada una
    con gancho (de la historia, sin porcentaje), ángulo, tema y llamado a la acción corto. Formatos según la historia:
    "reel" (video), "pregunta", "meme", "noticia", "sabias_que", "mito_dato". Basa las decisiones en los datos de
@@ -425,7 +427,8 @@ class Committee:
     # the daily appointments, on EVERY network: stats twice a day, results at night, and two night reels/shorts
     SLOTS = (   # (key, time, type, angle, topic, cta, networks): fewer fixed pieces, each where its audience is
         ("manana", "07:30", "picks_dia", "Los picks del día: menos de 5, equipos famosos de Europa, Sudamérica y liga colombiana",
-         "picks del día", "Todas las probabilidades, gratis, en el enlace del perfil", ("instagram", "tiktok")),
+         "picks del día", "Todas las probabilidades, gratis, en el enlace del perfil",
+         ("instagram",) if os.environ.get("REDES_TIKTOK_SEGURO", "1") != "0" else ("instagram", "tiktok")),
         ("noche", "22:00", "resultados", "Cómo le fue al modelo con los picks de hoy: aciertos y fallos",
          "resultados", "Historial público en el enlace del perfil", ("instagram", "facebook")),
     )
@@ -518,7 +521,7 @@ PASO 2: decide. Formato:
 poner 2 memes si hay tendencias fuertes, y si una tendencia explota justo ahora, el meme puede ir con "time":"ahora")
 (opcional: UNA publicación del plan puede llevar "time":"ahora" si debe salir apenas termine la reunión)
 "aprendizajes":[{{"miembro":"clave de quien lo aprendió","texto":"..."}}], "acta":"qué viste, qué decidiste, qué experimento corre y cómo se mide"}}
-Piezas propias: TikTok 4, Facebook 2, YouTube 3, Instagram 1. CADA UNA para UNA sola red y con su "historia" (id de
+Piezas propias: TikTok 3 (modo seguro: sin picks ni probabilidades de quién gana), Facebook 2, YouTube 3, Instagram 1. CADA UNA para UNA sola red y con su "historia" (id de
 pauta_del_dia: h1, h2…); horas 07:00–23:00, 60 min entre piezas de la MISMA red y lejos de las citas fijas (07:30 picks en
 Instagram y TikTok, 22:00 resultados en Instagram y Facebook): no las repitas. El gancho sale de la historia y su pregunta,
 sin porcentaje ni muletillas ("corazonada", "parche", "según el modelo"). Ángulos distintos de publicaciones_recientes.
@@ -816,9 +819,9 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
                "educativo": ["facebook"], "mito_dato": ["instagram"], "pregunta": ["instagram"], "picks_dia": ["instagram"]}
 
 
-MIN_PER_NET = {"tiktok": 4, "instagram": 1, "facebook": 2, "youtube": 3}   # own pieces a day: fewer and better
+MIN_PER_NET = {"tiktok": 3, "instagram": 1, "facebook": 2, "youtube": 3}   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
 MAX_PER_NET = dict(MIN_PER_NET)
-FILL_V = 3              # bump when the daily minimums change: today's plan is re-balanced right away
+FILL_V = 4              # bump when the daily minimums change: today's plan is re-balanced right away
 
 
 def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:
