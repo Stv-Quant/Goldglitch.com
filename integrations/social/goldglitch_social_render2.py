@@ -1084,6 +1084,17 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
             f.append((reel_frame(big, small, glitch=i % 2 == 0, kicker=(trend or "Meme EGG") if i == 0 else "",
                                  tilt=6, face=faces[i] if i < len(faces) else None), 2.0 if i else 1.8,
                       ("punch", "slide", "shake", "slide")[i % 4], say))
+    elif kind == "historia" and tx.get("historia_escenas"):
+        # researched story: hook (the debate) → what happened → both sides → EGG's real data → the question back
+        f.append((reel_frame(hook or strip_emoji(tx.get("cover_title") or ""), strip_emoji(tx.get("reel_sub") or ""),
+                             kicker="Hoy se discute"), 2.2, "punch", tx.get("voz_hook") or hook))
+        fx = ("slide", "punch", "slide", "reveal", "shake", "slide")
+        for i, e in enumerate([e for e in tx["historia_escenas"] if isinstance(e, dict)][:6]):
+            big, small = strip_emoji(str(e.get("grande") or "")), strip_emoji(str(e.get("chico") or ""))
+            if not big:
+                continue
+            f.append((reel_frame(big, small, kicker=strip_emoji(str(e.get("etiqueta") or ""))[:24], glitch=i % 3 == 2, tilt=5),
+                      2.6, fx[i % len(fx)], strip_emoji(str(e.get("voz") or f"{big}. {small}"))))
     else:
         title = strip_emoji(tx.get("edu_title") or tx.get("cover_title") or "DATO")
         f.append((reel_frame(hook or title, "", kicker="Dato"), 2.2, "punch", tx.get("voz_hook") or hook or title))
@@ -1122,8 +1133,10 @@ def reel_script(kind: str, rows: list[dict], tx: dict, when_fn, record: dict | N
         q = strip_emoji(tx.get("voz_hook") or tx.get("reel_hook") or f[0][3] or "").strip()
         if q:
             f[0] = (reel_frame("?", "", kicker="Pregunta", color="#d4af37", glitch=False), max(2.2, read_secs(q) + 0.6), "punch", q)
-    f.insert(1 if f else 0, brand_intro())       # who we are comes right after the hook, never before it
-    if os.environ.get("REDES_PANTALLA", "1") != "0":   # the real system on a phone before the close
+    story = kind == "historia" or tx.get("_historia")
+    if not story:            # researched stories go straight into the story: no brand block at second two
+        f.insert(1 if f else 0, brand_intro())       # who we are comes right after the hook, never before it
+    if os.environ.get("REDES_PANTALLA", "1") != "0" and not story:   # the real system on a phone before the close
         import goldglitch_pantalla as PT
         f.append((reel_frame("EL SISTEMA", "easygoldglitch.com", kicker="Por dentro") + PT.marca("historial"), 6.0, "slide",
                   "Así se ve el sistema por dentro: cada pick queda guardado antes del partido, acertado o fallado, "

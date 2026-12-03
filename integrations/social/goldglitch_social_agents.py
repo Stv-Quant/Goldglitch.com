@@ -271,6 +271,7 @@ Modo: {data.get('modo', 'pick')} — "pick": muestra el pick y su mercado con cl
   el enlace del perfil); urgencia real (el partido es hoy), invita a comentar "DATO" o a ir al perfil. Nada de promesas
   falsas, ni dinero, ni "fijas".
 Datos (únicos números permitidos): {json.dumps(data, ensure_ascii=False)}
+{self._historia_ask() if data.get("historia") else ''}
 
 Entrega:
 - cover_title: título de portada, máx. 38 caracteres.
@@ -345,6 +346,10 @@ listas de emojis ni de frases de plantilla ("¡No te lo pierdas!", "Descubre", "
 - audio_vibe: la vibra del audio en tendencia que debe sonar en el reel (ej. "épico de estadio", "comedia", "tensión",
   "lujo chill", "phonk", "dramático"), en máx. 4 palabras; el audio lo elige el agente en la biblioteca de la red.
 Formato JSON con esas claves.""", max_tokens=2000)
+                if data.get("historia") and _ == 0:          # a researched piece never opens with a % or a cliché
+                    import goldglitch_pauta as _P
+                    if _P.hook_problem(str(out.get("reel_hook") or "")) or _P.hook_problem(str(out.get("voz_hook") or "")):
+                        continue
                 texts = [out.get(k, "") for k in ("cover_title", "cover_subtitle", "ig", "fb", "tiktok", "edu_title", "edu_body")]
                 texts.append(json.dumps(out.get("meme") or {}, ensure_ascii=False))
                 if all(self.clean(t) is not None for t in texts) and out.get("ig") and out.get("fb"):
@@ -359,6 +364,20 @@ Formato JSON con esas claves.""", max_tokens=2000)
             except Exception:
                 continue
         return fallback
+
+    @staticmethod
+    def _historia_ask() -> str:
+        return """PIEZA DE INVESTIGACIÓN (manda sobre las fórmulas de gancho y de cierre de abajo): en los datos viene "historia":
+algo que la gente está buscando y discutiendo HOY, con su pregunta que divide, dos posturas y el dato real de EGG.
+- La pieza ES esa historia. reel_hook/voz_hook: el conflicto o la pregunta (toma uno de historia.ganchos o uno mejor),
+  máx. 12 palabras, SIN porcentaje y sin "corazonada", "parche", "lo sentí" ni "según el modelo".
+- historia_escenas: 4 a 6 escenas en orden, cada una {"etiqueta": "Qué pasó|Un lado|El otro lado|El dato|Tu turno",
+  "grande": "máx. 6 palabras en pantalla", "chico": "máx. 10 palabras", "voz": "una o dos frases habladas, naturales"}:
+  1-2 qué pasó (hechos concretos de historia.titular/fuentes), 1 postura_a, 1 postura_b, 1 el dato de EGG (historia.dato,
+  rachas_de_la_historia o partido_hoy; aquí sí van los números), última: la pregunta de vuelta al público.
+- voz_cierre: máx. 18 palabras: invita a comentar la postura; EGG se nombra una sola vez y sin vender.
+- Los textos de cada red (ig, fb, tiktok, yt_title) hablan de la historia, no del modelo. Solo hechos de la historia y
+  números de los datos: si no está, no lo digas."""
 
     @staticmethod
     def recent_ideas() -> list[str]:
@@ -477,6 +496,24 @@ Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}
                 "seriea", "bundesliga", "futbolcolombiano", "futbollatino", "futboleuropeo", "datosdefutbol",
                 "statsfutbol", "golazo", "futbolcolombia", "libertadores", "estadistica", "datos", "probabilidad",
                 "analisisdeportivo", "futbolconsdatos", "goldglitch", "goldglitchstats", "deportes"]
+        h = data.get("historia")
+        if isinstance(h, dict) and h.get("titular"):       # researched story without AI: built from the story itself
+            hook = (h.get("ganchos") or [h.get("debate", "")])[0][:80]
+            dato = h.get("dato") or next(iter(data.get("rachas_de_la_historia") or []), "")
+            esc = [{"etiqueta": "Qué pasó", "grande": h["titular"][:44], "chico": h.get("por_que_hoy", "")[:60], "voz": h["titular"]}]
+            for lab, k in (("Un lado", "postura_a"), ("El otro lado", "postura_b")):
+                if h.get(k):
+                    esc.append({"etiqueta": lab, "grande": h[k][:44], "chico": "", "voz": h[k]})
+            if dato:
+                esc.append({"etiqueta": "El dato", "grande": dato[:44], "chico": "", "voz": dato})
+            esc.append({"etiqueta": "Tu turno", "grande": h.get("debate", "")[:44], "chico": "comenta tu postura",
+                        "voz": h.get("debate", "")})
+            body = f"{hook}\n\n{h['titular']}\n\n" + (f"{dato}\n\n" if dato else "") + f"{h.get('debate', '')} Te leo en comentarios."
+            return {"cover_title": hook[:38], "cover_subtitle": h.get("debate", "")[:90], "reel_hook": hook, "voz_hook": hook,
+                    "reel_sub": "", "historia_escenas": esc, "edu_title": hook[:50],
+                    "edu_body": "\n".join(e["grande"] for e in esc[:5]), "ig": body, "fb": body, "tiktok": f"{hook} {h.get('debate', '')}"[:220],
+                    "yt_title": h["titular"][:60], "yt": body[:400], "voz_cierre": "Comenta tu postura. Los datos, en EGG.",
+                    "hashtags": ["futbol", "datosdefutbol", "futbollatino"], "concepto": "historia del día"}
         if post["type"] == "resultados":
             won, n = data.get("won", 0), data.get("n", 0)
             t = f"Así le fue al modelo: {won} de {n}"

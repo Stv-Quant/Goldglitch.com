@@ -23,6 +23,7 @@ import time
 from datetime import datetime
 from typing import Any
 
+import goldglitch_pauta as P
 from goldglitch_social_agents import BRAND, BANNED, DISRUPT, MODEL, POST_TYPES, VIRAL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,25 +109,20 @@ del consumidor e incentivos positivos) dirigen; debajo hay 2 especialistas por r
 (Martha y Jorge), TikTok (Mía y Mateo) y YouTube (Laura y Andrés). No se contrata a nadie más.
 Las decisiones son ECONÓMICAS: cada publicación es inventario escaso que se asigna donde más cuentas creadas y pagos produce
 (rendimiento marginal), con incentivos positivos y éticos, datos, experimentos y revisión de si se acertó.
-CITAS FIJAS EN TODAS LAS REDES (el sistema las agrega, no las planees): 07:30 estadísticas de la mañana, 14:00
-estadísticas de la tarde, 19:30 reel/short de las estadísticas de la noche, 22:00 resultados y 22:45 reel/short de
-resultados. Fuera de esas, CADA publicación es para UNA sola red y es distinta: "redes" lleva una sola red. TIKTOK ES LA RED
-PRINCIPAL (la más usada por nuestro público): 16 a 20 piezas propias en TikTok al día, cada 35-45 min, todo en video:
-noticias de fútbol, datos de los partidos de hoy, estadísticas, picks, sabías que, mito vs dato, memes de tendencia y NBA.
-TODA pieza lleva una estadística (el sistema le pone un pick de 85%+ de hoy y quién gana según el modelo). Decide en cada
-pieza "modo": "pick" (muestra el pick) o "fomo" (muestra los números del partido pero oculta el mercado, para crear ganas
-de saber más). En TikTok la mayoría "fomo" (~70%); en las demás redes más "pick".
-Instagram, Facebook y YouTube: 8 a 10 piezas propias cada una (al menos 40 en total), separadas al menos 45 min dentro de
-la misma red (35 en TikTok) y de las citas fijas (redes distintas pueden coincidir). Con estadísticas reales.
-En Instagram y Facebook cada publicación lleva además su HISTORIA (el sistema la hace y la sube).
-AUDIENCIAS POR RED:
-- Instagram: público joven que viene por los PICKS. Cada día ABRE con "picks_dia" (menos de 5 picks de los equipos más
-  famosos de ligas europeas, sudamericanas y la liga colombiana) y CIERRA con "resultados" (cómo le fue al modelo con esos
-  mismos picks). Esas dos van siempre (el sistema las garantiza) y además las piezas que decidan.
-- Facebook: público más adulto: "sabias_que" (videos e imágenes de '¿Sabías que…?'), "noticia" (noticias y datos reales de
-  fútbol, de los titulares del día, sin inventar) y los picks/resultados.
-- TikTok: reels de tendencia, memes y picks en video.
-- YouTube: Shorts con más pronósticos y estadísticas, títulos con búsquedas reales.
+CITAS FIJAS (el sistema las agrega, no las planees): 07:30 picks del día (Instagram y TikTok) y 22:00 resultados
+(Instagram y Facebook). Además, el sistema publica solo el seguimiento de cada dato mostrado ("así le fue").
+MENOS Y MEJORES: con 16 videos diarios la mediana fue de 76 vistas; la única pieza que despegó (588) fue una noticia del
+día con una pregunta al público y sin porcentaje. Por eso el volumen es bajo y cada pieza se gana su lugar:
+TikTok 4 piezas propias al día, Facebook 2, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
+INVESTIGACIÓN PRIMERO: en el contexto viene "pauta_del_dia": 3 a 5 historias que la gente está buscando y discutiendo HOY,
+cada una con su pregunta que divide, sus dos posturas y el dato real que aporta EGG. CADA publicación propia nace de una
+de esas historias y lleva su "historia" (h1, h2…). Si no está en la pauta, no se publica. Una misma historia puede ir en
+varias redes, pero con otro formato y otro gancho (no copies el texto de una red a otra).
+EL DATO APOYA, NO ES EL GANCHO: el gancho sale de la historia y de su pregunta (lo que la gente ya está discutiendo); el
+porcentaje del modelo o la racha aparecen dentro, como el argumento de EGG. Nada de porcentajes en el gancho.
+NO MÁS DE LO MISMO: "corazonada", "el parche", "lo sentí", "según el modelo" y "una probabilidad no es certeza" no van en
+ganchos ni ángulos (cansaron). Cada ángulo es distinto de los de "publicaciones_recientes"; el sistema rechaza copias.
+Repite la ESTRUCTURA de lo que despegó (pauta_del_dia.despegaron) con otra historia; no repitas lo que murió.
 El mercado es todo el público hispano que necesita datos de fútbol y deportes (hinchas, comentaristas, periodistas,
 profesores, analistas, fantasy y adultos +18 que apuestan, siempre con estadística y sin incitar).
 Cada lunes la Dirección deja el plan económico de la semana: respétenlo y, si se apartan, justifíquenlo con datos.
@@ -155,13 +151,11 @@ y prioriza lo que genera guardados, compartidos y comentarios.
 Cómo trabajas en la reunión:
 1. Mira las métricas y el historial (ver_metricas, ver_historial).
 2. Consulta a los especialistas que aporten (consultar). La empresa son 10 agentes fijos: no contrates ni despidas.
-3. Decide el plan de HOY con definir_plan: 40 a 50 publicaciones repartidas por red (16 a 20 en TikTok, al menos 8 en cada una de las demás) (cada una con su "redes" de UNA red) (volumen alto: el objetivo es crecer rápido), al menos 3 de
-   ellas "reel" (video vertical de ritmo rápido, el formato que más alcance orgánico da; topic "resultados" para un reel
-   de resultados, si no son picks), solo equipos de ligas top, horas 07:00–23:00 separadas al menos 45 min en la misma red,
-   cada una con gancho, ángulo, tema y llamado a la acción. Al menos 1 "meme" al día (idea de Valeria). Los picks no se
-   repiten: un partido mostrado en picks (carrusel o reel) no vuelve a salir en 24 h (y el reel o post de resultados de la noche muestra cómo le fue a esos mismos picks), así que no pongas varias piezas
-   de picks sin partidos nuevos (usa "liga" distinta, resultados, memes o educativos). Basa las decisiones en datos cuando los haya; cuando no,
-   plantea experimentos medibles (por ejemplo, dos ganchos distintos en días distintos).
+3. Decide el plan de HOY con definir_plan: TikTok 4, Facebook 2, YouTube 3 e Instagram 1 piezas propias (cada una con
+   "redes" de UNA red y su "historia" de la pauta), horas 07:00–23:00 separadas al menos 60 min en la misma red, cada una
+   con gancho (de la historia, sin porcentaje), ángulo, tema y llamado a la acción corto. Formatos según la historia:
+   "reel" (video), "pregunta", "meme", "noticia", "sabias_que", "mito_dato". Basa las decisiones en los datos de
+   rendimiento; cuando no alcancen, plantea un experimento medible (dos ganchos de la misma historia en redes distintas).
 4. Guarda 1 a 3 aprendizajes concretos y verificables (guardar_aprendizaje).
 5. Cierra con terminar y un acta breve: qué viste, qué decidiste, qué experimento corre y cómo se medirá.
 6. Si algo merece salir YA (un resultado fresco, una tendencia del momento, una oportunidad que se pierde si se espera),
@@ -198,9 +192,10 @@ TOOLS = [
          "meme_formato": {"type": "string", "enum": ["tweet", "nadie", "expectativa", "pov", "starter", "no_si", "noticia", "cuando", "tier", "chat", "duelo", "impopular", "reto", "giro"],
                           "description": "solo para meme"},
          "angle": {"type": "string"}, "topic": {"type": "string"},
-         "hook": {"type": "string", "description": "primera línea / gancho"},
+         "historia": {"type": "string", "description": "id de la historia de pauta_del_dia (h1, h2…) de la que nace la pieza"},
+         "hook": {"type": "string", "description": "primera línea / gancho (de la historia, sin porcentaje)"},
          "cta": {"type": "string", "description": "llamado a la acción"}},
-         "required": ["type", "time", "angle", "hook", "cta"]}},
+         "required": ["type", "time", "angle", "hook", "cta", "historia"]}},
          "direccion_arte": {"type": "object", "description": "decisión de Martina para hoy", "properties": {
              "acento": {"type": "string", "enum": ["oro", "esmeralda", "rubi", "zafiro", "violeta", "champana"]},
              "portada": {"type": "string", "enum": ["impacto", "editorial"]},
@@ -271,6 +266,7 @@ class Committee:
         return json.dumps({"hora_actual_colombia": now_co().strftime("%H:%M"),
                            "borrador_reunion_extraordinaria": draft,
                            "regla": "planea solo horas posteriores a la hora actual",
+                           "pauta_del_dia": P.brief(),
                            "tendencias_ahora": _trends(),
                            "tabla_economica": economics_table(self.metrics or {}, self.state),
                            "plan_economico_semana": load(ECON_PLAN, {}) or "todavía no hay (la Junta se reúne los lunes)",
@@ -369,14 +365,17 @@ class Committee:
         earliest = (now_co() + __import__("datetime").timedelta(minutes=10)).strftime("%H:%M")
         self.now_posts = []
         per_net: dict[str, list[int]] = {}
+        stories = {h["id"]: h for h in (P.get(getattr(self, "today", None)).get("historias") or [])}
+        recent = [str(x.get("angle") or "") for x in (self.state.get("history") or [])[-30:]]
         for p in posts[:56]:
             t, hhmm = p.get("type"), str(p.get("time", ""))
             if hhmm.strip().lower() in ("ahora", "ya", "now"):
                 text = " ".join(str(p.get(k, "")) for k in ("angle", "topic", "hook", "cta"))
-                if t in POST_TYPES and not BANNED.search(text) and not self.now_posts:
-                    self.now_posts.append({k: str(p.get(k, ""))[:400] for k in ("type", "angle", "topic", "hook", "cta", "liga", "meme_formato", "mercado", "segmento")})
+                if t in POST_TYPES and not BANNED.search(text) and not self.now_posts \
+                        and not research_problem(p, stories, recent):
+                    self.now_posts.append({k: str(p.get(k, ""))[:400] for k in ("type", "angle", "topic", "hook", "cta", "liga", "meme_formato", "mercado", "segmento", "historia")})
                 else:
-                    problems.append(f"{t} ahora: solo 1 inmediata, de un formato válido y sin palabras prohibidas")
+                    problems.append(f"{t} ahora: solo 1 inmediata, de la pauta, de un formato válido y sin palabras prohibidas")
                 continue
             if hhmm and hhmm < earliest and now_co().strftime("%Y-%m-%d") == getattr(self, "today", "") \
                     and getattr(self, "mode", "normal") != "extra_noche":
@@ -397,10 +396,17 @@ class Committee:
             if any(abs(m - x) < spacing(net) for x in per_net.get(net, [])):
                 problems.append(f"{t} {hhmm}: menos de {spacing(net)} min de otra publicación en {net}")
                 continue
+            if len(per_net.get(net, [])) >= MAX_PER_NET.get(net, 2):
+                problems.append(f"{t} {hhmm}: {net} ya tiene sus {MAX_PER_NET.get(net, 2)} piezas de hoy (menos y mejores)")
+                continue
+            why = research_problem(p, stories, recent + [x.get("angle", "") for x in ok])
+            if why:
+                problems.append(f"{t} {hhmm}: {why}")
+                continue
             per_net.setdefault(net, []).append(m)
             times.append(m)
             p = {**p, "redes": [net]}
-            ok.append({k: str(p.get(k, ""))[:400] for k in ("type", "time", "angle", "topic", "hook", "cta", "liga", "meme_formato", "mercado", "segmento")}
+            ok.append({k: str(p.get(k, ""))[:400] for k in ("type", "time", "angle", "topic", "hook", "cta", "liga", "meme_formato", "mercado", "segmento", "historia")}
                       | {"redes": _redes(p.get("redes"), t)})
         ok = self.mandatory(ok, earliest)
         e = now_co() + __import__("datetime").timedelta(minutes=10)
@@ -413,28 +419,22 @@ class Committee:
 
     MORNING, NIGHT = "07:30", "22:00"
     # the daily appointments, on EVERY network: stats twice a day, results at night, and two night reels/shorts
-    SLOTS = (
+    SLOTS = (   # (key, time, type, angle, topic, cta, networks): fewer fixed pieces, each where its audience is
         ("manana", "07:30", "picks_dia", "Los picks del día: menos de 5, equipos famosos de Europa, Sudamérica y liga colombiana",
-         "picks del día", "Todas las probabilidades, gratis, en el enlace del perfil"),
-        ("tarde", "14:00", "picks_dia", "Estadísticas de la tarde: los partidos de hoy que faltan, con sus probabilidades",
-         "picks de la tarde", "Todas las probabilidades, gratis, en el enlace del perfil"),
-        ("noche_stats", "19:30", "reel", "Reel/short de las estadísticas de los partidos de esta noche",
-         "picks de la noche", "Todas las probabilidades, gratis, en el enlace del perfil"),
+         "picks del día", "Todas las probabilidades, gratis, en el enlace del perfil", ("instagram", "tiktok")),
         ("noche", "22:00", "resultados", "Cómo le fue al modelo con los picks de hoy: aciertos y fallos",
-         "resultados", "Historial público en el enlace del perfil"),
-        ("noche_reel", "22:45", "reel", "Reel/short de los resultados del día: aciertos y fallos del modelo",
-         "resultados del día", "Historial público en el enlace del perfil"),
+         "resultados", "Historial público en el enlace del perfil", ("instagram", "facebook")),
     )
     MUST_GO = {"manana": "13:00", "noche": "23:30"}      # if the PC was off, these still go (until that hour)
 
     def mandatory(self, ok: list[dict], earliest: str) -> list[dict]:
-        """Every day: morning and afternoon stats, night results, and two night reels — all on every network."""
+        """Every day: morning picks (Instagram, TikTok) and night results (Instagram, Facebook)."""
         today = getattr(self, "today", "")
         live_today = now_co().strftime("%Y-%m-%d") == today and getattr(self, "mode", "normal") != "extra_noche"
         st = self.state or {}
         done_today = {p.get("obligatorio") for p in (st.get("plan") or []) if st.get("day") == today and p.get("status") == "done"}
         out = [p for p in ok if not p.get("obligatorio") and p["type"] != "resultados"]
-        for key, slot, t, angle, topic, cta in self.SLOTS:
+        for key, slot, t, angle, topic, cta, nets in self.SLOTS:
             if key in done_today:
                 continue
             if live_today and slot < earliest:
@@ -444,7 +444,7 @@ class Committee:
                     continue
             out = [p for p in out if p.get("obligatorio") or p.get("time") == "ahora" or
                    abs(_mins(p["time"]) - _mins(slot)) >= spacing((p.get("redes") or [None])[0] if len(p.get("redes") or []) == 1 else None)]
-            out.append({"type": t, "time": slot, "obligatorio": key, "redes": list(ALL_NETS), "angle": angle,
+            out.append({"type": t, "time": slot, "obligatorio": key, "redes": list(nets), "angle": angle,
                         "topic": topic, "hook": "", "cta": cta})
         return sorted(out, key=lambda p: p["time"])
 
@@ -506,7 +506,7 @@ Respuestas de los departamentos: {json.dumps(answers, ensure_ascii=False)}
 Formatos disponibles: {types}
 {feedback}
 PASO 2: decide. Formato:
-{{"plan":[{{"type":"...","time":"HH:MM","angle":"...","topic":"...","hook":"...","cta":"...","liga":"(opcional)","mercado":"CO|MX|US|AR|ES|CL|PE|LATAM","segmento":"hinchas|comentaristas|profesores|analistas|fantasy|apostadores18","redes":["instagram","facebook","tiktok","youtube"]}}],
+{{"plan":[{{"type":"...","time":"HH:MM","angle":"...","topic":"...","hook":"...","cta":"...","liga":"(opcional)","mercado":"CO|MX|US|AR|ES|CL|PE|LATAM","segmento":"hinchas|comentaristas|profesores|analistas|fantasy|apostadores18","redes":["tiktok"],"historia":"h1"}}],
 "decisiones":[{{"decision":"...","razon_economica":"...","efecto_esperado":"...","metrica":"...","revisar":"AAAA-MM-DD"}}],
 "direccion_arte":{{"acento":"oro|esmeralda|rubi|zafiro|violeta|champana","portada":"impacto|editorial","ritmo":"rapido|muy_rapido|elegante"}},
 "seo":{{"hashtags":["15 a 20 sin #, de Daniela, los más importantes primero"],"palabras":["6 a 10 palabras clave"]}},
@@ -514,13 +514,11 @@ PASO 2: decide. Formato:
 poner 2 memes si hay tendencias fuertes, y si una tendencia explota justo ahora, el meme puede ir con "time":"ahora")
 (opcional: UNA publicación del plan puede llevar "time":"ahora" si debe salir apenas termine la reunión)
 "aprendizajes":[{{"miembro":"clave de quien lo aprendió","texto":"..."}}], "acta":"qué viste, qué decidiste, qué experimento corre y cómo se mide"}}
-40 a 50 publicaciones (TikTok es la red principal: 16 a 20; las demás al menos 8), CADA UNA PARA UNA SOLA RED ("redes": ["instagram"] o ["facebook"] o ["tiktok"] o ["youtube"]) y
-distinta de las demás, horas 07:00–23:00, 45 min (35 en TikTok)
-entre piezas de la MISMA red y lejos de las citas fijas. Las citas fijas las agrega el sistema en todas las redes (07:30 y
-14:00 estadísticas, 19:30 reel de estadísticas, 22:00 resultados, 22:45 reel de resultados): no las repitas.
-Instagram: memes, carruseles de datos, reels de picks con otra liga; Facebook: "sabias_que", "noticia", educativo;
-TikTok (la principal, todo en video): "reel", "noticia", "sabias_que", "picks_dia" de otra liga, "mito_dato", "nba" y memes de tendencia; YouTube: "nba", reels de datos con búsqueda real. Al menos 1 "meme" y 1 concepto
-disruptivo de Mía (en "angle"). Un partido mostrado en picks no se repite en 24 h: varía la "liga". Todo es del DÍA DE HOY (hora de Colombia): picks, datos y "angle" solo de partidos que se juegan hoy; los de mañana se publican mañana.""")
+Piezas propias: TikTok 4, Facebook 2, YouTube 3, Instagram 1. CADA UNA para UNA sola red y con su "historia" (id de
+pauta_del_dia: h1, h2…); horas 07:00–23:00, 60 min entre piezas de la MISMA red y lejos de las citas fijas (07:30 picks en
+Instagram y TikTok, 22:00 resultados en Instagram y Facebook): no las repitas. El gancho sale de la historia y su pregunta,
+sin porcentaje ni muletillas ("corazonada", "parche", "según el modelo"). Ángulos distintos de publicaciones_recientes.
+Todo es del DÍA DE HOY (hora de Colombia): picks, datos y "angle" solo de partidos que se juegan hoy; los de mañana se publican mañana.""")
             res = self.set_plan(dec.get("plan") or [])
             self.set_art(dec.get("direccion_arte"))
             self.set_seo(dec.get("seo"))
@@ -789,8 +787,8 @@ def seo_for(today: str) -> dict:
 
 
 ALL_NETS = ("instagram", "facebook", "tiktok", "youtube")
-SPACING = 45            # minutes between two pieces on the same network
-NET_SPACING = {"tiktok": 35}     # TikTok is the main network: more pieces, closer together
+SPACING = 60            # minutes between two pieces on the same network (fewer, better pieces)
+NET_SPACING: dict = {}
 
 
 def spacing(net: str | None) -> int:
@@ -806,15 +804,27 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
                "educativo": ["facebook"], "mito_dato": ["instagram"], "pregunta": ["instagram"], "picks_dia": ["instagram"]}
 
 
-FILL_TYPES = {   # what each network gets when the committee planned fewer than the daily minimum (mostly reels)
-    "instagram": ["reel", "picks_dia", "reel", "mito_dato", "reel", "meme", "reel", "sabias_que", "reel", "pregunta", "reel", "reel"],
-    "facebook": ["reel", "sabias_que", "reel", "picks_dia", "reel", "noticia", "reel", "mito_dato", "reel", "educativo", "reel", "reel"],
-    "tiktok": ["reel", "noticia", "meme", "sabias_que", "picks_dia", "mito_dato", "reel", "nba", "pregunta", "noticia",
-               "reel", "meme", "sabias_que", "mito_dato", "reel", "noticia"],
-    "youtube": ["reel", "nba", "reel", "picks_dia", "reel", "mito_dato", "reel", "sabias_que", "reel", "educativo", "reel", "reel"],
-}
-MIN_PER_NET = {"tiktok": 16, "instagram": 12, "facebook": 12, "youtube": 12}   # more reels / Shorts everywhere
-FILL_V = 2              # bump when the daily minimums change: today's plan is topped up right away
+MIN_PER_NET = {"tiktok": 4, "instagram": 1, "facebook": 2, "youtube": 3}   # own pieces a day: fewer and better
+MAX_PER_NET = dict(MIN_PER_NET)
+FILL_V = 3              # bump when the daily minimums change: today's plan is re-balanced right away
+
+
+def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:
+    """Why a planned piece is not allowed (None = fine): it must come from today's pauta, open with the story (not a
+    percentage or a brand cliché) and not copy a recent angle."""
+    if p.get("obligatorio") or (p.get("topic") or "").lower().startswith(("result", "seguimiento")):
+        return None
+    if stories and str(p.get("historia") or "") not in stories:
+        return "no nace de una historia de la pauta del día (falta 'historia': h1, h2…)"
+    bad = P.hook_problem(str(p.get("hook") or ""))
+    if bad:
+        return bad
+    if P.CLICHES.search(str(p.get("angle") or "")):
+        return "el ángulo repite la muletilla de marca de siempre"
+    copy = P.too_similar(f"{p.get('angle', '')} {p.get('hook', '')}", [x for x in recent if x])
+    if copy:
+        return f"copia un ángulo reciente ('{copy[:60]}…'): busca otro"
+    return None
 
 
 def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) -> list[dict]:
@@ -834,14 +844,18 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
             continue
         busy = [_mins(p["time"]) for p in out if net in (p.get("redes") or []) and re.fullmatch(r"\d{2}:\d{2}", str(p.get("time")))]
         step = max(gap, (end - start) // (need + 1))
-        types = FILL_TYPES[net]
+        taken = [str(p.get("historia")) for p in out if p.get("historia")]
         k = len(own)
         t = start + step // 2
         while need > 0 and t <= end:
             m = min(range(t, min(end, t + step) + 1, 5), key=lambda x: (any(abs(x - b) < gap for b in busy), abs(x - t)))
             if not any(abs(m - b) < gap for b in busy):
-                out.append({"type": types[k % len(types)], "time": f"{m // 60:02d}:{m % 60:02d}", "redes": [net],
-                            "angle": "", "topic": "", "hook": "", "cta": "", "relleno": True})
+                piece = _from_story(net, today, taken, k)
+                if not piece:
+                    need = 0
+                    break
+                taken.append(piece["historia"])
+                out.append(piece | {"time": f"{m // 60:02d}:{m % 60:02d}"})
                 busy.append(m)
                 k += 1
                 need -= 1
@@ -850,12 +864,56 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
             if need <= 0:
                 break
             if not any(abs(m - b) < gap for b in busy):
-                out.append({"type": types[k % len(types)], "time": f"{m // 60:02d}:{m % 60:02d}", "redes": [net],
-                            "angle": "", "topic": "", "hook": "", "cta": "", "relleno": True})
+                piece = _from_story(net, today, taken, k)
+                if not piece:
+                    need = 0
+                    break
+                taken.append(piece["historia"])
+                out.append(piece | {"time": f"{m // 60:02d}:{m % 60:02d}"})
                 busy.append(m)
                 k += 1
                 need -= 1
     return sorted(out, key=lambda p: p["time"])
+
+
+def rebalance(plan: list[dict], today: str) -> list[dict]:
+    """Fit a plan to today's budget: what already went out stays; pending fixed slots that no longer exist go; each
+    network keeps at most MAX_PER_NET own pieces (researched ones first, earliest first)."""
+    slots = {k for k, *_ in Committee.SLOTS} | {"seguimiento"}
+    gone = ("done", "skipped")
+    nets_of = {k: list(n) for k, *_, n in Committee.SLOTS}
+    out = [p if p.get("status") in gone or p.get("obligatorio") not in nets_of else {**p, "redes": nets_of[p["obligatorio"]]}
+           for p in plan or [] if p.get("status") in gone
+           or (p.get("obligatorio") and p.get("obligatorio") in slots) or p.get("inmediata")]
+    pending = sorted([p for p in plan or [] if p not in out and not p.get("obligatorio")],
+                     key=lambda p: (not p.get("historia"), p.get("time", "")))
+    researched = bool(P.get(today).get("historias"))
+    for p in pending:
+        if researched and not p.get("historia") and not (p.get("topic") or "").lower().startswith(("result", "seguimiento")):
+            continue                                   # a piece that did not come from the research does not go out
+        nets = [n for n in (p.get("redes") or []) if n in ALL_NETS]
+        if len(nets) != 1:
+            continue                                   # old multi-network fillers are replaced by researched pieces
+        n = nets[0]
+        own = sum(1 for q in out if not q.get("obligatorio") and n in (q.get("redes") or []))
+        if own < MAX_PER_NET.get(n, 2):
+            out.append(p)
+    return sorted(out, key=lambda p: p.get("time", ""))
+
+
+def _from_story(net: str, today: str, taken: list[str], k: int) -> dict | None:
+    """A planned piece built from the least-used story of today's pauta (no story → no piece)."""
+    h = P.next_story(net, today, taken)
+    if not h:
+        return None
+    n = taken.count(h["id"])
+    fmt = (h.get("formatos") or ["reel"])[n % len(h.get("formatos") or ["reel"])]
+    if net in ("tiktok", "youtube"):
+        fmt = "reel"                         # video networks
+    hooks = h.get("ganchos") or [h["debate"]]
+    return {"type": fmt, "redes": [net], "historia": h["id"], "angle": f"{h['titular']} — {h['debate']}",
+            "topic": h["titular"][:120], "hook": hooks[(n + k) % len(hooks)], "cta": "Comenta tu postura",
+            "mercado": h.get("mercado") or "", "relleno": True}
 
 
 def _redes(val, t: str) -> list[str]:
