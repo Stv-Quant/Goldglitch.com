@@ -244,6 +244,10 @@ Cómo investigas:
 5. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
    en el gancho); repítela con otra historia. Lo que "murieron" no se repite.
 
+FECHAS (obligatorio): cada historia es de HOY o de AYER, o es un partido/evento de hoy o mañana. Confirma en la web la
+fecha exacta del hecho (cuándo se jugó el partido, cuándo salió la noticia) y ponla en "fecha_del_hecho". Un partido que
+ya se jugó NUNCA es "partido_hoy" ni se cuenta como si fuera a jugarse; "partido_hoy" solo si está en "partidos_de_hoy".
+Una tendencia de búsqueda puede seguir viva días después del partido: si el hecho tiene más de un día, no sirve.
 Prohibido: inventar hechos, cifras o declaraciones; apuestas, cuotas, dinero, casas de apuestas; tragedias, muertes,
 violencia y política; ganchos con porcentaje; las muletillas "corazonada", "parche", "lo sentí", "según el modelo",
 "una probabilidad no es certeza" (eso ya cansó). Escribe en español latino natural, como hincha que sabe de datos."""
@@ -252,7 +256,8 @@ SCHEMA = """Responde con este JSON:
 {"historias":[{"id":"h1","titular":"qué pasó, en una frase","por_que_hoy":"tráfico de búsqueda / noticia / partido de hoy",
 "fuentes":["titular o URL real"],"debate":"la pregunta que divide a los hinchas (máx. 14 palabras)",
 "postura_a":"lo que dice un lado","postura_b":"lo que dice el otro","dato":"un dato real y concreto que aporta EGG",
-"fuente_dato":"rachas_reales | partidos_de_hoy | URL","partido_hoy":"Local vs Visitante o vacío",
+"fuente_dato":"rachas_reales | partidos_de_hoy | URL","partido_hoy":"Local vs Visitante (solo si está en partidos_de_hoy) o vacío",
+"fecha_del_hecho":"AAAA-MM-DD confirmada","tipo":"ya_paso | por_jugarse",
 "ganchos":["3 ganchos distintos de máx. 12 palabras, sin porcentaje ni muletillas"],
 "formatos":["2 de: reel, pregunta, meme, noticia, sabias_que, mito_dato"],"redes":["tiktok","instagram","facebook","youtube"],
 "mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10,
@@ -263,12 +268,63 @@ SCHEMA = """Responde con este JSON:
 "aprendizaje":"una frase: qué estructura se repite hoy por lo que despegó y qué se deja de hacer"}"""
 
 
+CTX: dict = {"today": None, "games": []}      # set by build(): today's date and today's matches (our feed)
+URL_DATE = re.compile(r"(20\d\d)[/-](0[1-9]|1[0-2])[/-]([0-2]\d|3[01])")
+
+
+def _date(s) -> datetime | None:
+    m = URL_DATE.search(str(s or ""))
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=TZ)
+    except ValueError:
+        return None
+
+
+def _game_today(text: str) -> str:
+    """The match of today's feed this text names (both teams), or ''."""
+    t = _norm(text)
+    for g in CTX.get("games") or []:
+        if g.get("home") and g.get("away") and _norm(g["home"]).split()[0] in t and _norm(g["away"]).split()[0] in t:
+            return f"{g['home']} vs {g['away']}"
+    return ""
+
+
+def freshness_problem(h: dict, now: datetime | None = None) -> str | None:
+    """Why a story is stale (None = fresh). A past event counts for today and yesterday; a coming one for today and
+    tomorrow; a 'match today' must be in today's feed; dated sources older than 2 days sink it."""
+    now = now or now_co()
+    today = now.date()
+    when = _date(h.get("fecha_del_hecho"))
+    tipo = str(h.get("tipo") or "").lower()
+    if not when:
+        return "sin fecha del hecho confirmada"
+    age = (today - when.date()).days
+    if "jugar" in tipo or "proxim" in tipo or "próxim" in tipo:
+        if not 0 <= -age <= 1:
+            return f"el evento no es hoy ni mañana ({when:%Y-%m-%d})"
+    elif not 0 <= age <= 1:
+        return f"el hecho es del {when:%Y-%m-%d}: ya no es noticia"
+    dated = [d for d in (_date(f) for f in h.get("fuentes") or []) if d]
+    if dated and (today - max(dated).date()).days > 2:
+        return f"las fuentes son del {max(dated):%Y-%m-%d}"
+    return None
+
+
 def _clean(h: dict, i: int) -> dict | None:
     from goldglitch_social_agents import BANNED
     titular = " ".join(str(h.get("titular") or "").split())[:200]
     debate = " ".join(str(h.get("debate") or "").split())[:160]
     if not titular or not debate:
         return None
+    stale = freshness_problem(h)
+    if stale:
+        LOG(f"  pauta: descartada por fecha — {titular[:70]} ({stale})")
+        return None
+    partido = str(h.get("partido_hoy") or "")
+    if partido and CTX.get("games") is not None:
+        partido = _game_today(partido + " " + titular)      # only a match that really is in today's feed
     text = " ".join(str(h.get(k) or "") for k in ("titular", "debate", "postura_a", "postura_b", "dato"))
     if BANNED.search(text):
         return None
@@ -284,8 +340,12 @@ def _clean(h: dict, i: int) -> dict | None:
             "fuentes": [str(x)[:200] for x in (h.get("fuentes") or [])][:3], "debate": debate,
             "postura_a": str(h.get("postura_a") or "")[:200], "postura_b": str(h.get("postura_b") or "")[:200],
             "dato": str(h.get("dato") or "")[:240], "fuente_dato": str(h.get("fuente_dato") or "")[:200],
-            "partido_hoy": str(h.get("partido_hoy") or "")[:80], "ganchos": hooks, "formatos": fmts[:3],
+            "partido_hoy": partido[:80], "fecha_del_hecho": str(h.get("fecha_del_hecho"))[:10],
+            "tipo": str(h.get("tipo") or "")[:12], "ganchos": hooks, "formatos": fmts[:3],
             "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza, "plan": _plan(h.get("plan"))}
+
+
+LOG = print
 
 
 def _plan(pl) -> dict:
@@ -316,7 +376,8 @@ def fallback(inp: dict) -> dict:
                      "fuentes": [news] if news else [], "debate": f"{t['busqueda'].capitalize()}: ¿qué esperan ustedes?",
                      "dato": dato, "fuente_dato": "rachas_reales" if dato else "",
                      "ganchos": [(news or t["busqueda"])[:80]],
-                     "formatos": ["reel", "pregunta"], "mercado": t.get("mercado"), "fuerza": 6})
+                     "formatos": ["reel", "pregunta"], "mercado": t.get("mercado"), "fuerza": 6,
+                     "fecha_del_hecho": now_co().strftime("%Y-%m-%d"), "tipo": "ya_paso"})
         if len(hist) >= 4:
             break
     for h in inp.get("titulares_futbol") or []:
@@ -325,7 +386,8 @@ def fallback(inp: dict) -> dict:
         title = h.split(" — ")[0]
         hist.append({"titular": title, "por_que_hoy": "titular de hoy", "fuentes": [title],
                      "debate": "¿Exageran o tiene razón?", "ganchos": [title.split(": ", 1)[-1][:80]],
-                     "formatos": ["noticia", "reel"], "fuerza": 4})
+                     "formatos": ["noticia", "reel"], "fuerza": 4,
+                     "fecha_del_hecho": now_co().strftime("%Y-%m-%d"), "tipo": "ya_paso"})
     return {"historias": [c for i, h in enumerate(hist) if (c := _clean(h, i))], "aprendizaje": "", "fuente": "tendencias"}
 
 
@@ -363,10 +425,13 @@ def build(facts: dict | None, log=print, force: bool = False) -> dict:
     today = now_co().strftime("%Y-%m-%d")
     cur = load(PAUTA, {})
     if not force and cur.get("day") == today and time.time() - float(cur.get("ts") or 0) < REFRESH_H * 3600 \
-            and cur.get("historias"):
+            and cur.get("historias") and all(h.get("fecha_del_hecho") for h in cur["historias"]):
         return cur
     log("Investigación: armando la pauta del día (qué se busca, qué se discute, qué despegó)")
     inp = inputs(facts, log)
+    global LOG
+    LOG = log
+    CTX["today"], CTX["games"] = today, [g for g in (facts or {}).get("upcoming") or [] if isinstance(g, dict)]
     raw = research(inp, today, log)
     hist = [c for i, h in enumerate(raw.get("historias") or []) if isinstance(h, dict) and (c := _clean(h, i))][:5]
     if len(hist) < 2:
@@ -392,6 +457,38 @@ def build(facts: dict | None, log=print, force: bool = False) -> dict:
     save(PAUTA, out)
     log(f"  pauta lista ({out['fuente']}): " + " · ".join(h["titular"][:60] for h in hist))
     return out
+
+
+VERIFIER = """Eres el VERIFICADOR de EGG antes de publicar. Revisa el texto de una pieza sobre fútbol que va a salir AHORA.
+Busca en la web y confirma: (1) que lo que presenta como de hoy o como próximo de verdad lo es (un partido que ya se
+jugó no puede contarse como si fuera a jugarse, ni una noticia de hace días como si fuera de hoy); (2) que los
+resultados, fechas, nombres y cifras sean correctos. No juzgues el estilo. Responde SOLO JSON:
+{"ok": true|false, "problema": "qué está mal y la fecha real (vacío si ok)", "fecha_real_del_hecho": "AAAA-MM-DD o vacío"}"""
+
+
+def verify_piece(hist: dict | None, text: str, now: datetime | None = None, log=print) -> str | None:
+    """Last check before publishing: is it still current and true? Returns the problem (None = publish)."""
+    now = now or now_co()
+    if hist:
+        stale = freshness_problem(hist, now)
+        if stale:
+            return stale
+    if os.environ.get("REDES_VERIFICAR", "1") == "0":
+        return None
+    try:
+        import goldglitch_claude_cli as CLI
+        if not CLI.available():
+            return None
+        task = (f"Ahora es {now:%Y-%m-%d %H:%M} (hora de Colombia).\nHistoria de origen: "
+                f"{json.dumps({k: (hist or {}).get(k) for k in ('titular', 'fecha_del_hecho', 'tipo', 'partido_hoy', 'fuentes')}, ensure_ascii=False)}\n"
+                f"Texto a publicar:\n{text[:2500]}")
+        r = CLI.ask_json_web(VERIFIER, task, timeout=300)
+    except Exception as e:
+        log(f"  verificador no disponible ({e}); queda la revisión de fechas")
+        return None
+    if r.get("ok") is False:
+        return str(r.get("problema") or "el verificador encontró un error de fecha o de datos")[:300]
+    return None
 
 
 def get(today: str | None = None) -> dict:
