@@ -406,6 +406,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     if reel_of == "historia":            # researched story: the debate leads, our real data backs it up
         rows = []
         data = {"historia": hist, "historial": facts["record"], "enfoque": HISTORIA_ENFOQUE}
+        if hist.get("plan"):
+            data["plan_produccion"] = hist["plan"]       # how the niche's most-viewed videos tell this kind of story
         game = _story_match(hist, fresh or facts.get("upcoming") or [])
         if game:
             x12 = {n: round(q * 100) for n, q, _ in V.x12_parts(game)}
@@ -515,7 +517,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     data["tema_ilustracion"] = scene_theme(post, tag)
     modo = piece_mode(post, tag)
     data["modo"] = modo
-    _lk = choose_look(post, tag, st, "texto" if reel_of == "historia" else reel_of)
+    _lk = choose_look(post, tag, st, "texto" if reel_of == "historia" else reel_of, _plan_style(hist))
     data["formato_visual"] = LOOK_BRIEF.get(_lk) or _fmt_brief(_lk)
     if anchor:          # every piece revolves around one 85%+ stat of today
         x12 = {n: round(q * 100) for n, q, _ in V.x12_parts(anchor)}
@@ -555,7 +557,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     tx["_ancla"] = anchor
     tx["_modo"] = modo
     V.set_stats(anchor, modo == "fomo")
-    look = choose_look(post, tag, st, "texto" if reel_of == "historia" else reel_of)
+    look = choose_look(post, tag, st, "texto" if reel_of == "historia" else reel_of, _plan_style(hist))
     V.set_look(look)
     tx["_redes"] = list(post.get("redes") or [])
     tx["_historia"] = bool(hist)
@@ -629,6 +631,15 @@ HISTORIA_ENFOQUE = (
     "'corazonada', 'parche', 'lo sentí' ni 'según el modelo' en el gancho.")
 
 
+def _plan_style(hist: dict | None) -> str | None:
+    """The production plan of a researched story as text (techniques + structure), to pick the matching format."""
+    pl = (hist or {}).get("plan") or {}
+    if not pl:
+        return None
+    return " ".join([str(pl.get("formato") or "")] + [str(x) for x in (pl.get("tecnicas") or [])]
+                    + [str(x) for x in (pl.get("estructura") or [])])
+
+
 def _norm_team(s: str) -> str:
     return P._norm(s)
 
@@ -678,14 +689,14 @@ def _fmt_brief(fid: str) -> str:
         return ""
 
 
-def choose_look(post: dict, tag: str, st: dict | None, tema: str | None = None) -> str:
+def choose_look(post: dict, tag: str, st: dict | None, tema: str | None = None, estilo: str | None = None) -> str:
     """Visual format of the video: one of the 40 formats (goldglitch_formatos), clickbait first, no repeats of the
     last 12. Falls back to the old rotation if that module is missing."""
     try:
         import goldglitch_formatos as FM
         if st is not None and st.get("_look_tag") == tag and st.get("_look") in FM.BY_ID:
             return st["_look"]
-        fid = FM.elegir(st, tag, tema)
+        fid = FM.elegir(st, tag, tema, estilo)
         if st is not None:
             st["_look_tag"], st["_look"] = tag, fid
         return fid
@@ -1111,7 +1122,12 @@ def _tick(dry: bool) -> None:
     if st.get("day") != today and now.hour >= 7:
         facts = signed("/api/social/feed", {})
         memory = open(MEMORY, encoding="utf-8").read() if os.path.exists(MEMORY) else ""
-        try:                                # research first: today's stories, before anyone plans anything
+        try:                                # research first: how the niche's most-viewed videos are made (daily)
+            import goldglitch_nicho as N
+            N.build(log, temas=[t["busqueda"] for t in P.football_trends(T.get(log))[:3]])
+        except Exception as e:
+            log(f"Estudio del nicho: {e}")
+        try:                                # then today's stories, before anyone plans anything
             P.build(facts, log)
         except Exception as e:
             log(f"Investigación: no se pudo armar la pauta ({e})")

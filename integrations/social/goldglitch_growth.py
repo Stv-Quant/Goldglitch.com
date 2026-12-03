@@ -123,6 +123,9 @@ porcentaje del modelo o la racha aparecen dentro, como el argumento de EGG. Nada
 NO MÁS DE LO MISMO: "corazonada", "el parche", "lo sentí", "según el modelo" y "una probabilidad no es certeza" no van en
 ganchos ni ángulos (cansaron). Cada ángulo es distinto de los de "publicaciones_recientes"; el sistema rechaza copias.
 Repite la ESTRUCTURA de lo que despegó (pauta_del_dia.despegaron) con otra historia; no repitas lo que murió.
+EL NICHO MANDA LA FORMA: "libro_del_nicho" resume cómo están hechos los videos de fútbol y datos con más vistas
+(ganchos, estructuras con tiempos, técnicas de animación, duración). Cada historia de la pauta trae su "plan" de
+producción basado en ese libro: respétalo y, si te apartas, explica con qué evidencia.
 El mercado es todo el público hispano que necesita datos de fútbol y deportes (hinchas, comentaristas, periodistas,
 profesores, analistas, fantasy y adultos +18 que apuestan, siempre con estadística y sin incitar).
 Cada lunes la Dirección deja el plan económico de la semana: respétenlo y, si se apartan, justifíquenlo con datos.
@@ -267,6 +270,7 @@ class Committee:
                            "borrador_reunion_extraordinaria": draft,
                            "regla": "planea solo horas posteriores a la hora actual",
                            "pauta_del_dia": P.brief(),
+                           "libro_del_nicho": _niche(),
                            "tendencias_ahora": _trends(),
                            "tabla_economica": economics_table(self.metrics or {}, self.state),
                            "plan_economico_semana": load(ECON_PLAN, {}) or "todavía no hay (la Junta se reúne los lunes)",
@@ -759,6 +763,14 @@ def study(api_key: str | None, signed, state: dict, facts: dict, log=print) -> i
         except Exception as e:
             log(f"  {m.get('nombre', key)} no pudo estudiar: {e}")
     return n
+
+
+def _niche() -> dict:
+    try:
+        import goldglitch_nicho as N
+        return N.brief(3)
+    except Exception:
+        return {}
 
 
 def _trends() -> dict:

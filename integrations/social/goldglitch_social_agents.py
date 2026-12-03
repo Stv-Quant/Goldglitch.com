@@ -371,11 +371,15 @@ Formato JSON con esas claves.""", max_tokens=2000)
 algo que la gente está buscando y discutiendo HOY, con su pregunta que divide, dos posturas y el dato real de EGG.
 - La pieza ES esa historia. reel_hook/voz_hook: el conflicto o la pregunta (toma uno de historia.ganchos o uno mejor),
   máx. 12 palabras, SIN porcentaje y sin "corazonada", "parche", "lo sentí" ni "según el modelo".
-- historia_escenas: 4 a 6 escenas en orden, cada una {"etiqueta": "Qué pasó|Un lado|El otro lado|El dato|Tu turno",
+- historia_escenas: 4 a 8 escenas en orden, cada una {"etiqueta": "Qué pasó|Un lado|El otro lado|El dato|Tu turno",
   "grande": "máx. 6 palabras en pantalla", "chico": "máx. 10 palabras", "voz": "una o dos frases habladas, naturales"}:
   1-2 qué pasó (hechos concretos de historia.titular/fuentes), 1 postura_a, 1 postura_b, 1 el dato de EGG (historia.dato,
   rachas_de_la_historia o partido_hoy; aquí sí van los números), última: la pregunta de vuelta al público.
 - voz_cierre: máx. 18 palabras: invita a comentar la postura; EGG se nombra una sola vez y sin vender.
+- Si viene "plan_produccion" (cómo cuentan esta clase de historia los videos más vistos del nicho): sigue su
+  primer_segundo, su estructura y su duración (más o menos 2,5 s por escena) y escribe las escenas para esas técnicas
+  (si dice conteo, pon el número en "grande"; si dice comparativa, un lado por escena). Solo la forma: los hechos son
+  los de la historia.
 - Los textos de cada red (ig, fb, tiktok, yt_title) hablan de la historia, no del modelo. Solo hechos de la historia y
   números de los datos: si no está, no lo digas."""
 

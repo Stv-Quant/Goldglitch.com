@@ -213,7 +213,16 @@ def inputs(facts: dict | None, log=print) -> dict:
                 "hora": datetime.fromtimestamp(float(r.get("kickoffAt") or 0) / 1000, TZ).strftime("%H:%M")
                 if r.get("kickoffAt") else ""} for r in up[:24]],
             "rachas_reales": [f"{x['equipo']}: {x['texto']} (hoy vs {x['rival']}, {x['league']})" for x in rachas[:12]],
-            "rendimiento": performance()}
+            "rendimiento": performance(),
+            "libro_del_nicho": _niche()}
+
+
+def _niche() -> dict:
+    try:
+        import goldglitch_nicho as N
+        return N.brief()
+    except Exception:
+        return {}
 
 
 # ---------------------------------------------------------------------------------------------------- research
@@ -228,7 +237,10 @@ Cómo investigas:
    Latinoamérica, polémicas y debates (fichajes, lesiones, DT en duda, clásicos, finales, récords), y partidos grandes de hoy.
 3. Para cada una: la pregunta que divide (dos posturas reales que la gente defiende), y el dato que la respalda. Prefiere
    los datos de "rachas_reales" y "partidos_de_hoy" (son nuestros, verificados); si usas una cifra de la web, pon la fuente.
-4. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
+4. PLANEA LA PRODUCCIÓN con "libro_del_nicho" (lo que hacen los videos con más vistas del nicho, con evidencia): para cada
+   historia elige la estructura, el tipo de gancho, la duración y las técnicas de animación que mejor la cuentan, y
+   nombra la referencia (un video del libro) cuya FORMA se sigue. Nunca copies su contenido.
+5. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
    en el gancho); repítela con otra historia. Lo que "murieron" no se repite.
 
 Prohibido: inventar hechos, cifras o declaraciones; apuestas, cuotas, dinero, casas de apuestas; tragedias, muertes,
@@ -242,7 +254,11 @@ SCHEMA = """Responde con este JSON:
 "fuente_dato":"rachas_reales | partidos_de_hoy | URL","partido_hoy":"Local vs Visitante o vacío",
 "ganchos":["3 ganchos distintos de máx. 12 palabras, sin porcentaje ni muletillas"],
 "formatos":["2 de: reel, pregunta, meme, noticia, sabias_que, mito_dato"],"redes":["tiktok","instagram","facebook","youtube"],
-"mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10}],
+"mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10,
+"plan":{"referencia":"título o URL del video del libro cuya forma se sigue","formato":"texto sobre video | animación | ranking | comparativa | ...",
+"primer_segundo":"qué se ve y qué se dice en el segundo 0-1","estructura":["0-1 s ...","1-4 s ...","4-15 s ...","cierre"],
+"duracion_s":n,"tecnicas":["técnicas de animación concretas: zoom de golpe, conteo de número, subtítulos palabra por palabra..."],
+"por_que_funcionara":"una frase con la evidencia"}}],
 "aprendizaje":"una frase: qué estructura se repite hoy por lo que despegó y qué se deja de hacer"}"""
 
 
@@ -268,7 +284,20 @@ def _clean(h: dict, i: int) -> dict | None:
             "postura_a": str(h.get("postura_a") or "")[:200], "postura_b": str(h.get("postura_b") or "")[:200],
             "dato": str(h.get("dato") or "")[:240], "fuente_dato": str(h.get("fuente_dato") or "")[:200],
             "partido_hoy": str(h.get("partido_hoy") or "")[:80], "ganchos": hooks, "formatos": fmts[:3],
-            "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza}
+            "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza, "plan": _plan(h.get("plan"))}
+
+
+def _plan(pl) -> dict:
+    if not isinstance(pl, dict):
+        return {}
+    out = {k: " ".join(str(pl.get(k) or "").split())[:240] for k in ("referencia", "formato", "primer_segundo", "por_que_funcionara")}
+    out["estructura"] = [str(x)[:160] for x in (pl.get("estructura") or [])][:6]
+    out["tecnicas"] = [str(x)[:80] for x in (pl.get("tecnicas") or [])][:8]
+    try:
+        out["duracion_s"] = max(8, min(75, int(pl.get("duracion_s") or 0))) if pl.get("duracion_s") else None
+    except (TypeError, ValueError):
+        out["duracion_s"] = None
+    return {k: v for k, v in out.items() if v}
 
 
 def fallback(inp: dict) -> dict:
@@ -300,7 +329,7 @@ def fallback(inp: dict) -> dict:
 
 
 def research(inp: dict, today: str, log=print) -> dict:
-    task = (f"Hoy es {today}, hora de Colombia {now_co():%H:%M}.\n\nMaterial:\n{json.dumps(inp, ensure_ascii=False)[:14000]}\n\n"
+    task = (f"Hoy es {today}, hora de Colombia {now_co():%H:%M}.\n\nMaterial:\n{json.dumps(inp, ensure_ascii=False)[:22000]}\n\n"
             + SCHEMA)
     key = os.environ.get("ANTHROPIC_API_KEY")
     try:
