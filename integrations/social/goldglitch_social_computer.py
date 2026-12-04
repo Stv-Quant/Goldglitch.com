@@ -524,7 +524,9 @@ y en "edicion" escribe por qué crees que retienen (qué pasa en el primer segun
 easygoldglitch y lo que el algoritmo te muestre de nosotros) y anota los 6 a 10 con más vistas: cuenta, vistas tal como
 se ven, el gancho (texto en pantalla o primera frase), duración aproximada, formato (persona a cámara, texto sobre
 video, animación, ranking, comparativa…), cómo está editado (cortes por segundo, zooms, subtítulos palabra a palabra,
-transiciones, gráficos animados) y el sonido. Abre 2 o 3 de los más vistos y mira sus primeros 5 segundos con atención.
+transiciones, gráficos animados) y el sonido. NO reproduzcas videos ni entres a Shorts/Reels (te quedas atrapado en el
+desplazamiento infinito): lee todo desde la lista de resultados (miniatura, título, vistas). Si por error se abre uno,
+vuelve atrás de inmediato. En YouTube no hagas esta investigación: ya la hace otro proceso.
 NO des me gusta, NO comentes, NO sigas ni escribas nada en publicaciones de otras cuentas: solo observar y anotar.
 MÉTRICAS (para el equipo de datos): revisa también las métricas visibles de las últimas 5 publicaciones de esta red
 (reproducciones o vistas, me gusta, comentarios, compartidos y guardados si se ven; en YouTube Studio y TikTok Studio están
@@ -623,6 +625,10 @@ def trend_brief(hours: float = 36) -> dict:
     return out
 
 
+AGENT_TIMEOUT = int(os.environ.get("REDES_AGENTE_MAX_MIN", "20")) * 60     # one agent task, at most
+COMMUNITY_TIMEOUT = 12 * 60
+
+
 def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_steps: int = 80) -> dict:
     """One round of community management on each network (CLI screen agent)."""
     out = {}
@@ -635,7 +641,7 @@ def community_round(agent, nets: list[str], fb_page: str | None, log=print, max_
         log(f"  [{who}] Comunidad · {net}: respondiendo comentarios y mirando tendencias…")
         try:
             r = agent.run(task, url, [], "", False, net, system=COMMUNITY_SYSTEM, max_steps=max_steps,
-                          final_regex=r"^\s*$")
+                          final_regex=r"^\s*$", timeout=COMMUNITY_TIMEOUT)
             detail = (getattr(agent, "last", {}) or {}).get("detalle", "")
             out[net] = (r, detail)
             if save_trend_notes(net, detail):
@@ -661,7 +667,7 @@ class CliScreenAgent:
     def run(self, task: str, start_url: str, files: list[str], caption: str, rehearsal: bool, net: str,
             system: str | None = None, named_files: dict | None = None, final_regex: str | None = None,
             texts: dict | None = None,
-            max_steps: int = MAX_STEPS) -> str:
+            max_steps: int = MAX_STEPS, timeout: int | None = None) -> str:
         import sys
         import tempfile
         import goldglitch_claude_cli as CLI
@@ -678,15 +684,23 @@ class CliScreenAgent:
                 "él, llama terminar con estado listo_para_publicar.") if rehearsal else ""
         prompt = (f"{task}\n\n{mode}\n\nArchivos de la publicación: {len(files)}. Empieza con la herramienta captura "
                   "para ver la pantalla. Las herramientas de acción devuelven la pantalla nueva.")
+        from goldglitch_social_browser import cleanup_stray
+        if cleanup_stray(self.log):                        # a previous agent left windows or tabs behind
+            self.log(f"    [{net}] limpié ventanas o pestañas que otro agente dejó abiertas")
         self.log(f"    [{net}] agente Haiku (plan Pro) trabajando…")
+        limit = timeout or AGENT_TIMEOUT
         try:
             CLI.run(prompt, system or SYSTEM.replace("llama terminar", "usa la herramienta terminar"), mcp_config=mcp,
-                    allowed_tools="mcp__pantalla__*", max_turns=max_steps, timeout=1800)
+                    allowed_tools="mcp__pantalla__*", max_turns=max_steps, timeout=limit)
         except CLI.UsageLimit:
             raise
         except CLI.CliError as e:
             if not os.path.exists(result_path):
-                raise PlatformError(f"{net}: {e}")
+                cleanup_stray(self.log)                    # killed at its limit: its browser must not stay open
+                raise PlatformError(f"{net}: {e} (límite {limit // 60} min)")
+        finally:
+            if not os.path.exists(result_path):
+                cleanup_stray(self.log)
         try:
             with open(result_path, encoding="utf-8") as f:
                 r = json.load(f)

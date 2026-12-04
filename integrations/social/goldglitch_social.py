@@ -580,8 +580,15 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
             + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
         wrong = P.verify_piece(hist, published, now, log)
-        if wrong:
-            raise SkipPiece(f"no pasó la verificación antes de publicar: {wrong}")
+        if wrong:            # a factual slip is corrected once with the verifier's note; only then is the piece dropped
+            log(f"  verificador: {wrong[:160]} — se corrige y se revisa de nuevo")
+            tx = ag.write(post, data | {"correccion_obligatoria": f"El verificador encontró esto y DEBES corregirlo "
+                                        f"(o quitar esa afirmación): {wrong}"})
+            published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
+                + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
+            wrong = P.verify_piece(hist, published, now, log)
+            if wrong:
+                raise SkipPiece(f"no pasó la verificación antes de publicar: {wrong}")
     for k in ("cover_title", "cover_subtitle", "reel_hook", "reel_sub", "edu_title", "edu_body"):
         if isinstance(tx.get(k), str):
             tx[k] = V.strip_emoji(tx[k])
