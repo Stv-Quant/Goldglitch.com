@@ -462,7 +462,8 @@ def build(facts: dict | None, log=print, force: bool = False) -> dict:
 VERIFIER = """Eres el VERIFICADOR de EGG antes de publicar. Revisa el texto de una pieza sobre fútbol que va a salir AHORA.
 Busca en la web y confirma: (1) que lo que presenta como de hoy o como próximo de verdad lo es (un partido que ya se
 jugó no puede contarse como si fuera a jugarse, ni una noticia de hace días como si fuera de hoy); (2) que los
-resultados, fechas, nombres y cifras sean correctos. No juzgues el estilo. Responde SOLO JSON:
+resultados, fechas, nombres y cifras sean correctos. Marca ok=false SOLO por un error de fecha o un dato que
+confirmaste falso; una imprecisión menor o algo que no pudiste confirmar no bloquea (ok=true y anótalo). No juzgues el estilo. Responde SOLO JSON:
 {"ok": true|false, "problema": "qué está mal y la fecha real (vacío si ok)", "fecha_real_del_hecho": "AAAA-MM-DD o vacío"}"""
 
 

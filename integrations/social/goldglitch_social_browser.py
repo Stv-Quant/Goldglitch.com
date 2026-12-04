@@ -100,6 +100,47 @@ def profile_ready() -> bool:
     return os.path.isdir(PROFILE) and bool(load_config().get("connected"))
 
 
+def cleanup_stray(log=print) -> int:
+    """Leftovers of an agent that never finished (killed at its time limit): close the Chrome windows of our own profile
+    (redes_perfil) and, in Brave, every tab but one, left on a blank page, so no video keeps playing and the next agent
+    can open the profile. Never touches the person's own Chrome or Brave windows (other profiles)."""
+    n = 0
+    try:
+        import psutil
+        prof = os.path.normcase(os.path.abspath(PROFILE))
+        for pr in psutil.process_iter(["name", "cmdline"]):
+            try:
+                cmd = " ".join(pr.info.get("cmdline") or [])
+                if prof in os.path.normcase(cmd) and "user-data-dir" in cmd and os.path.normcase(BRAVE_PROFILE) not in os.path.normcase(cmd):
+                    pr.kill()
+                    n += 1
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except Exception as e:
+        log(f"  limpieza de Chrome: {e}")
+    if _brave_up():
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                cdp = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{BRAVE_PORT}")
+                pages = [pg for c in cdp.contexts for pg in c.pages]
+                for pg in pages[1:]:
+                    try:
+                        pg.close()
+                        n += 1
+                    except Exception:
+                        pass
+                if pages:
+                    try:
+                        pages[0].goto("about:blank", timeout=10_000)
+                    except Exception:
+                        pass
+                cdp.close()
+        except Exception as e:
+            log(f"  limpieza de Brave: {e}")
+    return n
+
+
 class Browser:
     """One persistent browser for the whole tick (opened on first use, closed at the end)."""
 

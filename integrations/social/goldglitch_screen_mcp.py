@@ -290,4 +290,11 @@ async def terminar(estado: str, detalle: str) -> str:
 
 
 if __name__ == "__main__":
-    mcp.run()
+    try:
+        mcp.run()
+    finally:                 # the agent left (limit reached, error): its browser and tabs must not stay open
+        try:
+            if S["br"] is not None:
+                EXEC.submit(S["br"].close).result(timeout=20)
+        except Exception:
+            pass
