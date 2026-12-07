@@ -76,12 +76,50 @@ def short_code(name: str, sport: str) -> str:
 
 
 def ms(iso: str | None) -> int | None:
+    """Epoch ms. A time without zone is UTC: SQPC writes kickoffs as ESPN gives them (UTC). Until Dec 2026 they were
+    read as this computer's clock (Colombia), which put most leagues 5 hours late on the site."""
     if not iso:
         return None
     try:
-        return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)
+        dt = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
     except ValueError:
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return int(dt.timestamp() * 1000)
+
+
+def id_ms(iso: str | None) -> int | None:
+    """The old reading (naive = this computer's clock), ONLY to build match ids that contain the kickoff, so the ids
+    already on the site (and in the tracked picks) do not change."""
+    if not iso:
+        return None
+    try:
+        return int(datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000)
+    except ValueError:
+        return None
+
+
+# Competitions whose kickoffs always came with a time zone (never shifted); every other football kickoff on the
+# site before the fix was 5 hours late.
+TZ_AWARE = {"Champions League", "Europa League", "Conference League", "Copa Libertadores", "Copa Sudamericana",
+            "Liga BetPlay"}
+KO_FIX_MS = 5 * 3600_000
+
+
+def fix_state_kickoffs(state: dict) -> int:
+    """One-time: correct the kickoffs kept in the sync state (results are re-sent from it)."""
+    n = 0
+    for s in state.values():
+        m = s.get("match") or {}
+        if s.get("ko_fix1") or m.get("sport") != "football" or (s.get("comp") or {}).get("name") in TZ_AWARE:
+            s["ko_fix1"] = True
+            continue
+        if isinstance(m.get("kickoffAt"), int):
+            m["kickoffAt"] -= KO_FIX_MS
+            n += 1
+        s["ko_fix1"] = True
+    return n
 
 
 def pt(x: Any) -> float | None:
@@ -493,7 +531,7 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
             except (KeyError, TypeError, ValueError) as err:
                 print(f"  omitido e-sports {e.get('match_id')}: {err}")
                 continue
-            kickoff = ms(res[0]["kickoff"]) if res else None
+            kickoff = id_ms(res[0]["kickoff"]) if res else None    # e-sports: unchanged reading (never shifted)
             if res and kickoff and kickoff > now_ms:
                 latest[match_id(res[0], kickoff)] = (generated, res[0] | {"kickoff_ms": kickoff}, res[1])
     for d_ in dirs:
@@ -526,7 +564,7 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
             kickoff = ms(info["kickoff"])
             if not kickoff or kickoff <= now_ms:
                 continue  # the site only accepts predictions made before kickoff
-            mid = match_id(info, kickoff)
+            mid = match_id(info, id_ms(info["kickoff"]) or kickoff)
             if mid not in latest or generated > latest[mid][0]:
                 latest[mid] = (generated, info | {"kickoff_ms": kickoff}, pred)
 
@@ -806,9 +844,12 @@ def main() -> int:
     batch, state_add = build(a.reports, a.days, not a.skip_ncaab, now)
     comps = {c["id"]: c for c in batch["competitions"]}
     teams = {t["id"]: t for t in batch["teams"]}
+    fixed = fix_state_kickoffs(state)
+    if fixed:
+        print(f"  horarios corregidos en el estado: {fixed} partidos (+5 h de más)")
     for mid, s in state_add.items():
         prev = state.get(mid, {})
-        state[mid] = {**s, "final": prev.get("final", False),
+        state[mid] = {**s, "final": prev.get("final", False), "ko_fix1": True,
                       "comp": comps[s["match"]["competitionId"]],
                       "teams": {t: teams[t] for t in (s["match"]["homeTeamId"], s["match"]["awayTeamId"])}}
     finished = results(state, comps, teams, now, a.results_limit)
