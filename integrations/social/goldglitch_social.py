@@ -394,6 +394,51 @@ def build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: s
     return piece
 
 
+def previa_match(facts: dict, now: datetime, shown: set[str] | None = None) -> tuple[dict, dict] | None:
+    """Today's most famous match that still has to be played and has enough real data for the complete preview."""
+    import goldglitch_previa as PV
+    up = [r for r in facts.get("upcoming") or [] if isinstance(r, dict) and r.get("sport", "football") == "football"
+          and r.get("kickoffAt") and float(r["kickoffAt"]) / 1000 > now.timestamp() + 45 * 60
+          and float(r["kickoffAt"]) / 1000 < now.timestamp() + 20 * 3600 and match_key(r) not in (shown or set())]
+    fame = lambda r: sum(f in (r["home"] + " " + r["away"]).lower() for f in V.FAMOUS)
+    for r in sorted(up, key=lambda r: (-fame(r), float(r["kickoffAt"])))[:8]:
+        d = PV.build(r["home"], r["away"], r["kickoffAt"], now)
+        if d:
+            return r, d
+    return None
+
+
+def _build_previa(post: dict, facts: dict, now: datetime, tag: str, shown: set[str] | None = None) -> dict:
+    """LA PREVIA COMPLETA (the @elprepartido format): one match told in data chapters. Texts come straight from the
+    data (no writer: nothing to invent); TikTok gets its own cut without the model's percentages."""
+    import goldglitch_previa as PV
+    got = previa_match(facts, now, shown)
+    if not got:
+        raise SkipPiece("hoy no hay un partido con datos suficientes para la previa completa")
+    r, d = got
+    x12 = r.get("x12") if isinstance(r.get("x12"), list) else None
+    log(f"  La previa completa: {r['home']} vs {r['away']} ({d.get('competicion') or r.get('league')})")
+    V.set_safe(False)
+    V.set_look("previa")
+    video = V.reel_video(PV.scenes(d, x12, safe=False), f"{tag}_previa")
+    nets = post.get("redes") or ["instagram", "facebook", "tiktok", "youtube"]
+    video_tt = None
+    if "tiktok" in nets and TIKTOK_SAFE:
+        V.set_safe(True)
+        V.set_look("previa")
+        video_tt = V.reel_video(PV.scenes(d, None, safe=True), f"{tag}_previa_tt")
+        V.set_safe(False)
+    text = PV.caption(d, x12)
+    tags = ["LaPreviaEGG", re.sub(r"\W", "", r["home"]) + re.sub(r"\W", "", r["away"]), re.sub(r"\W", "", r["home"]),
+            re.sub(r"\W", "", r["away"]), re.sub(r"\W", "", str(d.get("competicion") or "")), "DatosDeFutbol", "EstadisticasFutbol"]
+    tx = {"ig": text, "fb": text, "yt": text, "tiktok": PV.caption(d, None, safe=True),
+          "yt_title": f"{r['home']} vs {r['away']}: la previa completa en datos", "cover_title": f"{r['home']} vs {r['away']}",
+          "reel_hook": f"{r['home']} vs {r['away']}", "hashtags": [t for t in tags if t]}
+    key = match_key(r)
+    return {"feed": [], "story": None, "video": video, "video_tiktok": video_tt, "reel": True, "texts": tx, "shown": [key],
+            "shown_rows": [{k: r.get(k) for k in ("matchId", "league", "home", "away", "label", "p", "kickoffAt")}]}
+
+
 def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: set[str] | None = None,
            st: dict | None = None) -> dict:
     """Texts + images + video for one planned post. Returns {feed:[jpg], story:None, video:mp4, reel:bool, texts}.
@@ -412,6 +457,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         stale = P.freshness_problem(hist, now)
         if stale:
             raise SkipPiece(f"historia vencida: {stale}")
+    if t == "reel" and (post.get("obligatorio") == "previa" or str(post.get("topic") or "").lower().startswith("previa")):
+        return _build_previa(post, facts, now, tag, shown)
     V.set_style(G.art_for(now.strftime("%Y-%m-%d")))       # Martina's art direction for today
     tt_safe = TIKTOK_SAFE and list(post.get("redes") or []) == ["tiktok"]
     V.set_safe(tt_safe)
@@ -916,7 +963,7 @@ def publish(post: dict, piece: dict, meta: Meta | None, tt: TikTok | None, dry: 
     if meta and getattr(meta, "fb", True) and piece.get("story") and hasattr(meta, "fb_story"):
         jobs.append(("facebook_historia", lambda: meta.fb_story(src(piece["story"]))))
     if tt:
-        jobs.append(("tiktok", lambda: tt.video(V.tiktok_copy(piece["video"]), caption(tx, "tiktok"))))
+        jobs.append(("tiktok", lambda: tt.video(V.tiktok_copy(piece.get("video_tiktok") or piece["video"]), caption(tx, "tiktok"))))
     if YT is not None and piece.get("video"):
         YT.audio_vibe = str(tx.get("audio_vibe") or "")[:60]
         from goldglitch_lenguaje import safe_text

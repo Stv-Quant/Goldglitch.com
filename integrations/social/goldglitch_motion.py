@@ -158,6 +158,8 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
     ctx = (f"<script>window.__look={look!r};window.__scene=[{scene[0]},{scene[1]}];"
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
+    if look == "previa":      # the data-dashboard format (goldglitch_previa) brings its own clock-driven animation
+        return html.replace("</body>", ctx + "</body>", 1) if "</body>" in html else html + ctx
     import goldglitch_dopamina as _D
     eng = (ctx + _D.TICK + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
            + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.DOPA)

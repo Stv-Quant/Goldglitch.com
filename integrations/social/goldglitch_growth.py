@@ -109,8 +109,9 @@ del consumidor e incentivos positivos) dirigen; debajo hay 2 especialistas por r
 (Martha y Jorge), TikTok (Mía y Mateo) y YouTube (Laura y Andrés). No se contrata a nadie más.
 Las decisiones son ECONÓMICAS: cada publicación es inventario escaso que se asigna donde más cuentas creadas y pagos produce
 (rendimiento marginal), con incentivos positivos y éticos, datos, experimentos y revisión de si se acertó.
-CITAS FIJAS (el sistema las agrega, no las planees): 07:30 picks del día (Instagram y TikTok) y 22:00 resultados
-(Instagram y Facebook). Además, el sistema publica solo el seguimiento de cada dato mostrado ("así le fue").
+CITAS FIJAS (el sistema las agrega, no las planees): 07:30 picks del día (Instagram), 11:30 LA PREVIA COMPLETA del
+partido más famoso del día en las 4 redes (el formato de tableros por capítulos que estudiamos de @elprepartido) y 22:00
+resultados (Instagram y Facebook). Además, el sistema publica solo el seguimiento de cada dato mostrado ("así le fue").
 MENOS Y MEJORES: con 16 videos diarios la mediana fue de 76 vistas; la única pieza que despegó (588) fue una noticia del
 día con una pregunta al público y sin porcentaje. Por eso el volumen es bajo y cada pieza se gana su lugar:
 TikTok 3 piezas propias al día, Facebook 2, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
@@ -429,6 +430,9 @@ class Committee:
         ("manana", "07:30", "picks_dia", "Los picks del día: menos de 5, equipos famosos de Europa, Sudamérica y liga colombiana",
          "picks del día", "Todas las probabilidades, gratis, en el enlace del perfil",
          ("instagram",) if os.environ.get("REDES_TIKTOK_SEGURO", "1") != "0" else ("instagram", "tiktok")),
+        ("previa", "11:30", "reel", "La previa completa del partido más famoso que falta por jugarse hoy: la tabla, la forma, "
+         "casa vs fuera, goles, remates, cara a cara, la clave de cada equipo y lo que calcula el modelo",
+         "previa del día", "Comentá cómo lo ves", ("instagram", "facebook", "youtube", "tiktok")),
         ("noche", "22:00", "resultados", "Cómo le fue al modelo con los picks de hoy: aciertos y fallos",
          "resultados", "Historial público en el enlace del perfil", ("instagram", "facebook")),
     )
@@ -821,7 +825,7 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
 
 MIN_PER_NET = {"tiktok": 3, "instagram": 1, "facebook": 2, "youtube": 3}   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
 MAX_PER_NET = dict(MIN_PER_NET)
-FILL_V = 4              # bump when the daily minimums change: today's plan is re-balanced right away
+FILL_V = 5              # bump when the daily minimums change: today's plan is re-balanced right away
 
 
 def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:
