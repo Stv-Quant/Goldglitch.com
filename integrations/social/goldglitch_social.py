@@ -898,6 +898,11 @@ SIGNATURES = {    # who we are + free sign-up, said differently each time
 }
 
 
+FB_SHARE = ["Compartilo con el amigo que siempre discute de fútbol 👇", "Etiquetá al hincha que tiene que ver esto.",
+            "¿Estás de acuerdo? Comentá y compartilo con tu grupo de fútbol.", "Mandáselo a tu parche antes del partido.",
+            "Dale compartir si te sirvió, y contanos cómo lo ves."]
+
+
 def caption(tx: dict, key: str) -> str:
     """Text + hashtags. Every '#' counts: Instagram drops the WHOLE caption when a post has more than 30, so numbering
     like '#1' in the text becomes 'Nº1' and hashtags written inside the text move to the hashtag block.
@@ -905,8 +910,11 @@ def caption(tx: dict, key: str) -> str:
     text = tx.get(key) or ((tx.get("fb") or "").replace("ref=fb", "ref=yt") if key == "yt" else "")
     if key == "fb":     # Meta allows only 2 posts with links per month to pages without Meta Verified: never put one
         text = re.sub(r"\s*(https?://\S+|(www\.)?easygoldglitch\.com\S*)", "", str(text or "")).rstrip(" :→-👉👇")
+        hh = int(hashlib.md5(text.encode()).hexdigest()[:2], 16)
+        if not re.search(r"compart|etiquet", text, re.I):     # Facebook ranks shares and comments above all
+            text += "\n\n" + FB_SHARE[hh % len(FB_SHARE)]
         if "perfil" not in text.lower():
-            if int(hashlib.md5(text.encode()).hexdigest()[:2], 16) % 2:   # not on every post
+            if hh % 3 == 0:   # not on every post
                 text += "\n\nGratis: el historial y las estadísticas a detalle están en el enlace del perfil."
     body = re.sub(r"#(\d)", r"Nº\1", str(text or ""))
     inline = re.findall(r"(?<![\w&])#([^\W\d][\w]*)", body)
@@ -1292,7 +1300,7 @@ def _tick(dry: bool) -> None:
                 P.build(signed("/api/social/feed", {}), log)
             except Exception as e:
                 log(f"Investigación: {e}")
-        st["plan"] = G.fill_per_network(G.rebalance(st.get("plan") or [], today), today)
+        st["plan"] = G.fill_per_network(G.rebalance(G.add_new_slots(st.get("plan") or [], today), today), today)
         st["fill_v"] = getattr(G, "FILL_V", 1)
         after = len([p for p in st["plan"] if p.get("status") not in ("done", "skipped")])
         log(f"Plan de hoy re-balanceado (menos y mejores, todo desde la pauta): {before} → {after} piezas pendientes")
