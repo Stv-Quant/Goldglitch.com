@@ -26,7 +26,7 @@ import time
 import unicodedata
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -517,6 +517,7 @@ def match_id(info: dict, kickoff: int) -> str:
 def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[dict, dict]:
     dirs = sorted(glob.glob(os.path.join(reports, "predictions", "20*")))[-days:]
     latest: dict[str, tuple[int, dict, dict]] = {}
+    past_local: dict = {}
     ep = os.path.join(reports, "esports_events.json")
     if os.path.exists(ep):
         try:
@@ -562,6 +563,10 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
                 continue
             info, pred = res
             kickoff = ms(info["kickoff"])
+            if kickoff and kickoff <= now_ms and info.get("sport") == "football" and not info.get("event") \
+                    and kickoff >= now_ms - 10 * 86400_000:
+                # already played, and ESPN does not cover it (Poland, Switzerland…): keep it to fetch its result
+                past_local[match_id(info, id_ms(info["kickoff"]) or kickoff)] = info | {"kickoff_ms": kickoff}
             if not kickoff or kickoff <= now_ms:
                 continue  # the site only accepts predictions made before kickoff
             mid = match_id(info, id_ms(info["kickoff"]) or kickoff)
@@ -569,6 +574,19 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
                 latest[mid] = (generated, info | {"kickoff_ms": kickoff}, pred)
 
     comps, teams, matches, preds, state_add = {}, {}, [], [], {}
+    for mid, info in past_local.items():
+        if mid in latest:
+            continue
+        comp_id, comp_name = competition("football", info["league"])
+        comps[comp_id] = {"id": comp_id, "sport": "football", "name": comp_name}
+        ids = []
+        for side in ("home", "away"):
+            tid = f"football-{slug(info[side])}"
+            teams[tid] = {"id": tid, "sport": "football", "name": info[side][:120], "shortName": short_code(info[side], "football")}
+            ids.append(tid)
+        state_add[mid] = {"event": "", "slug": "local", "league": info["league"], "home": info["home"], "away": info["away"],
+                          "match": {"id": mid, "sport": "football", "competitionId": comp_id, "homeTeamId": ids[0],
+                                    "awayTeamId": ids[1], "kickoffAt": info["kickoff_ms"], "status": "scheduled"}}
     for mid, (generated, info, pred) in latest.items():
         sport, league = info["sport"], info["league"]
         comp_id, comp_name = competition(sport, league)
@@ -587,6 +605,9 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
         preds.append({"matchId": mid, "modelVersion": f"sqpc-{sport}", "generatedAt": generated, **pred})
         if info.get("event") and info.get("slug"):
             state_add[mid] = {"event": str(info["event"]), "slug": info["slug"], "match": match}
+        elif sport == "football":       # not on ESPN: its result comes from SQPC's own results (football-data)
+            state_add[mid] = {"event": "", "slug": "local", "league": league, "home": info["home"], "away": info["away"],
+                              "match": match}
     return {"competitions": list(comps.values()), "teams": list(teams.values()), "matches": matches,
             "predictions": preds}, state_add
 
@@ -636,6 +657,42 @@ def metrics_from_analysis(reports: str) -> list[dict]:
                                     for k, v in sorted(bins.items()) if v[2] > 0],
                     "generatedAt": max(m["generatedAt"] for m in out) + 1})
     return out
+
+
+def local_result(s: dict) -> tuple[str, int, int] | None:
+    """Final score from SQPC's own database (football-data results: Poland, Switzerland and other leagues ESPN does
+    not cover). Same names as the prediction files; the date may differ by a day (time zones)."""
+    import sqlite3
+    db = os.path.join(HERE, "data", "sqpc.db")
+    if not os.path.exists(db) or not s.get("league"):
+        return None
+    ko = datetime.fromtimestamp(s["match"]["kickoffAt"] / 1000, timezone.utc)
+    lo, hi = (ko - timedelta(days=1)).strftime("%Y-%m-%d"), (ko + timedelta(days=2)).strftime("%Y-%m-%d")
+    def norm(x: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", str(x)).encode("ascii", "ignore").decode().lower())
+
+    def same(x: str, y: str) -> bool:
+        x, y = norm(x), norm(y)
+        return bool(x and y) and (x == y or x in y or y in x)
+
+    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=20)
+    try:
+        rows = c.execute("SELECT home, away, hg, ag FROM matches WHERE league = ? AND date >= ? AND date < ? "
+                         "AND hg IS NOT NULL AND ag IS NOT NULL", (s["league"], lo, hi)).fetchall()
+        # ESPN's own table (sqpc.db es_events) covers leagues such as Colombia under the same code
+        rows += c.execute("SELECT home, away, hg, ag FROM es_events WHERE league = ? AND date >= ? AND date < ? "
+                          "AND completed = 1 AND hg IS NOT NULL AND ag IS NOT NULL", (s["league"], lo, hi)).fetchall()
+    except sqlite3.Error:
+        rows = []
+    finally:
+        c.close()
+    for strict in (True, False):     # exact names first ("Wisla" must not take "Wisla Plock"'s score)
+        for h, a, hg, ag in rows:
+            ok = (norm(h) == norm(s["home"]) and norm(a) == norm(s["away"])) if strict else \
+                (same(h, s["home"]) and same(a, s["away"]))
+            if ok:
+                return "finished", int(hg), int(ag)
+    return None
 
 
 def espn_result(slug_: str, event: str) -> tuple[str, int, int] | None:
@@ -694,7 +751,8 @@ def results(state: dict, comps: dict, teams: dict, now_ms: int, limit: int) -> l
             continue
         checked += 1
         try:
-            r = esports_result(s["event"]) if s["slug"] == "esports" else espn_result(s["slug"], s["event"])
+            r = (esports_result(s["event"]) if s["slug"] == "esports" else local_result(s) if s["slug"] == "local"
+                 else espn_result(s["slug"], s["event"]))
         except Exception as e:  # network errors: retry next run
             print(f"  resultado {mid}: {e}")
             continue
