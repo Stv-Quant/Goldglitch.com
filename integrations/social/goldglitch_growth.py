@@ -20,7 +20,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import goldglitch_pauta as P
@@ -114,7 +114,7 @@ partido más famoso del día en las 4 redes (el formato de tableros por capítul
 resultados (Instagram y Facebook). Además, el sistema publica solo el seguimiento de cada dato mostrado ("así le fue").
 MENOS Y MEJORES: con 16 videos diarios la mediana fue de 76 vistas; la única pieza que despegó (588) fue una noticia del
 día con una pregunta al público y sin porcentaje. Por eso el volumen es bajo y cada pieza se gana su lugar:
-TikTok 3 piezas propias al día, Facebook 2, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
+TikTok 3 piezas propias al día, Facebook 7, YouTube 3 y Instagram 1 (además de las citas fijas). Ni una más.
 TIKTOK EN MODO SEGURO (bloqueó videos por sus normas, que restringen todo lo que parezca apuestas): en TikTok solo
 historias, récords y rachas; nada de picks, probabilidades de quién gana, resultados del modelo, "+18" ni enlaces.
 INVESTIGACIÓN PRIMERO: en el contexto viene "pauta_del_dia": 3 a 5 historias que la gente está buscando y discutiendo HOY,
@@ -157,7 +157,7 @@ y prioriza lo que genera guardados, compartidos y comentarios.
 Cómo trabajas en la reunión:
 1. Mira las métricas y el historial (ver_metricas, ver_historial).
 2. Consulta a los especialistas que aporten (consultar). La empresa son 10 agentes fijos: no contrates ni despidas.
-3. Decide el plan de HOY con definir_plan: TikTok 3 (modo seguro), Facebook 2, YouTube 3 e Instagram 1 piezas propias (cada una con
+3. Decide el plan de HOY con definir_plan: TikTok 3 (modo seguro), Facebook 7, YouTube 3 e Instagram 1 piezas propias (cada una con
    "redes" de UNA red y su "historia" de la pauta), horas 07:00–23:00 separadas al menos 60 min en la misma red, cada una
    con gancho (de la historia, sin porcentaje), ángulo, tema y llamado a la acción corto. Formatos según la historia:
    "reel" (video), "pregunta", "meme", "noticia", "sabias_que", "mito_dato". Basa las decisiones en los datos de
@@ -433,10 +433,14 @@ class Committee:
         ("previa", "11:30", "reel", "La previa completa del partido más famoso que falta por jugarse hoy: la tabla, la forma, "
          "casa vs fuera, goles, remates, cara a cara, la clave de cada equipo y lo que calcula el modelo",
          "previa del día", "Comentá cómo lo ves", ("instagram", "facebook", "youtube", "tiktok")),
+        ("previa_fb2", "15:30", "reel", "Segunda previa completa del día solo para Facebook: otro partido grande (prioriza la "
+         "liga colombiana y los clásicos)", "previa del día", "Comentá cómo lo ves y compartilo con tu parche", ("facebook",)),
+        ("previa_fb3", "18:30", "reel", "Tercera previa completa del día para Facebook y YouTube: el partido de la noche",
+         "previa del día", "Comentá cómo lo ves y compartilo", ("facebook", "youtube")),
         ("noche", "22:00", "resultados", "Cómo le fue al modelo con los picks de hoy: aciertos y fallos",
          "resultados", "Historial público en el enlace del perfil", ("instagram", "facebook")),
     )
-    MUST_GO = {"manana": "13:00", "noche": "23:30"}      # if the PC was off, these still go (until that hour)
+    MUST_GO = {"manana": "13:00", "noche": "23:30", "previa": "20:00", "previa_fb2": "21:00", "previa_fb3": "22:00"}      # if the PC was off, these still go (until that hour)
 
     def mandatory(self, ok: list[dict], earliest: str) -> list[dict]:
         """Every day: morning picks (Instagram, TikTok) and night results (Instagram, Facebook)."""
@@ -525,7 +529,8 @@ PASO 2: decide. Formato:
 poner 2 memes si hay tendencias fuertes, y si una tendencia explota justo ahora, el meme puede ir con "time":"ahora")
 (opcional: UNA publicación del plan puede llevar "time":"ahora" si debe salir apenas termine la reunión)
 "aprendizajes":[{{"miembro":"clave de quien lo aprendió","texto":"..."}}], "acta":"qué viste, qué decidiste, qué experimento corre y cómo se mide"}}
-Piezas propias: TikTok 3 (modo seguro: sin picks ni probabilidades de quién gana), Facebook 2, YouTube 3, Instagram 1. CADA UNA para UNA sola red y con su "historia" (id de
+Piezas propias: TikTok 3 (modo seguro: sin picks ni probabilidades de quién gana), Facebook 7 (la red a empujar: 2 de cada
+3 en video y 1 de conversación que invite a comentar y compartir), YouTube 3, Instagram 1. CADA UNA para UNA sola red y con su "historia" (id de
 pauta_del_dia: h1, h2…); horas 07:00–23:00, 60 min entre piezas de la MISMA red y lejos de las citas fijas (07:30 picks en
 Instagram y TikTok, 22:00 resultados en Instagram y Facebook): no las repitas. El gancho sale de la historia y su pregunta,
 sin porcentaje ni muletillas ("corazonada", "parche", "según el modelo"). Ángulos distintos de publicaciones_recientes.
@@ -807,7 +812,7 @@ def seo_for(today: str) -> dict:
 
 ALL_NETS = ("instagram", "facebook", "tiktok", "youtube")
 SPACING = 60            # minutes between two pieces on the same network (fewer, better pieces)
-NET_SPACING: dict = {}
+NET_SPACING: dict = {"facebook": 45}      # Facebook gets many more pieces
 
 
 def spacing(net: str | None) -> int:
@@ -823,9 +828,9 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
                "educativo": ["facebook"], "mito_dato": ["instagram"], "pregunta": ["instagram"], "picks_dia": ["instagram"]}
 
 
-MIN_PER_NET = {"tiktok": 3, "instagram": 1, "facebook": 2, "youtube": 3}   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
+MIN_PER_NET = {"tiktok": 3, "instagram": 1, "facebook": 7, "youtube": 3}   # Facebook: the push (Dec 2026)   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
 MAX_PER_NET = dict(MIN_PER_NET)
-FILL_V = 5              # bump when the daily minimums change: today's plan is re-balanced right away
+FILL_V = 6              # bump when the daily minimums change: today's plan is re-balanced right away
 
 
 def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:
@@ -895,6 +900,25 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
     return sorted(out, key=lambda p: p["time"])
 
 
+def add_new_slots(plan: list[dict], today: str) -> list[dict]:
+    """Fixed slots added to the schedule today that today's plan does not have yet: they go in now (if their hour
+    passed and they are still due) or at their hour."""
+    have = {p.get("obligatorio") for p in plan or []}
+    now = now_co()
+    hhmm = (now + timedelta(minutes=5)).strftime("%H:%M")
+    out = list(plan or [])
+    for key, slot, t, angle, topic, cta, nets in Committee.SLOTS:
+        if key in have:
+            continue
+        if slot < hhmm:
+            if key not in Committee.MUST_GO or hhmm > Committee.MUST_GO[key]:
+                continue
+            slot = hhmm
+        out.append({"type": t, "time": slot, "obligatorio": key, "redes": list(nets), "angle": angle, "topic": topic,
+                    "hook": "", "cta": cta})
+    return sorted(out, key=lambda p: p.get("time", ""))
+
+
 def rebalance(plan: list[dict], today: str) -> list[dict]:
     """Fit a plan to today's budget: what already went out stays; pending fixed slots that no longer exist go; each
     network keeps at most MAX_PER_NET own pieces (researched ones first, earliest first)."""
@@ -929,6 +953,8 @@ def _from_story(net: str, today: str, taken: list[str], k: int) -> dict | None:
     fmt = (h.get("formatos") or ["reel"])[n % len(h.get("formatos") or ["reel"])]
     if net in ("tiktok", "youtube"):
         fmt = "reel"                         # video networks
+    elif net == "facebook" and k % 3 != 2:
+        fmt = "reel"                         # Facebook pushes Reels hardest: 2 of every 3 are video, 1 a conversation post
     hooks = h.get("ganchos") or [h["debate"]]
     return {"type": fmt, "redes": [net], "historia": h["id"], "angle": f"{h['titular']} — {h['debate']}",
             "topic": h["titular"][:120], "hook": hooks[(n + k) % len(hooks)], "cta": "Comenta tu postura",
