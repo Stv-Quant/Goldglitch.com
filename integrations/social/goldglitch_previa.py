@@ -219,14 +219,24 @@ def _f(x, d=1) -> str:
     return f"{x:.{d}f}".replace(".", ",") if isinstance(x, (int, float)) else str(x)
 
 
+CREDITS: list[str] = []     # photo credits used in the scene being drawn (shown small at the bottom)
+
+
 def foto(name: str) -> str | None:
-    """A photo the person placed in redes_fotos/ (player or team), as a data URI."""
-    if not os.path.isdir(FOTOS):
+    """A photo the person placed in redes_fotos/ (player or team), as a data URI. If a .txt with the same name sits
+    next to it (author and licence, e.g. "Foto: Jane Doe / CC BY-SA 4.0"), that credit is shown on the scene."""
+    if not name or not os.path.isdir(FOTOS):
         return None
     slug = re.sub(r"\s+", "-", norm(name))
     for fn in os.listdir(FOTOS):
         base, ext = os.path.splitext(fn)
-        if ext.lower() in (".jpg", ".jpeg", ".png", ".webp") and re.sub(r"[\s_]+", "-", norm(base)) == slug:
+        if ext.lower() in (".jpg", ".jpeg", ".png", ".webp") and re.sub(r"[\s_-]+", "-", norm(base).replace(" ", "-")) == slug:
+            cred = os.path.join(FOTOS, base + ".txt")
+            if os.path.exists(cred):
+                with open(cred, encoding="utf-8", errors="ignore") as f:
+                    c = " ".join(f.read().split())[:120]
+                if c and c not in CREDITS:
+                    CREDITS.append(c)
             with open(os.path.join(FOTOS, fn), "rb") as f:
                 mime = "png" if ext.lower() == ".png" else "webp" if ext.lower() == ".webp" else "jpeg"
                 return f"data:image/{mime};base64," + base64.b64encode(f.read()).decode()
@@ -311,6 +321,8 @@ def _hl(text: str) -> str:
 
 def page(home: str, away: str, kicker: str, title: str, body: str, caption: str, safe: bool = False) -> str:
     V = _V()
+    used = list(CREDITS)
+    CREDITS.clear()
     hdr = (f"<div class='hdr'><div class='t'>{circle(home, 112, V.club_colors(home)[0])}<span>{V.esc(home)[:16]}</span></div>"
            f"<div class='logo'>EGG</div><div class='t'><span>{V.esc(away)[:16]}</span>{circle(away, 112, V.club_colors(away)[0])}</div></div>")
     head = (f"<div data-a='in' class='kick'>{V.esc(kicker)}</div><div data-a='in' data-d='.1' class='h1'>{V.esc(title)}</div>"
@@ -319,7 +331,10 @@ def page(home: str, away: str, kicker: str, title: str, body: str, caption: str,
             else "<span>easygoldglitch.com</span><span>analizamos, no recomendamos</span>")
     return (f"<!doctype html><html><head><meta charset='utf-8'><style>{V.FONTS}{CSS}</style></head><body>"
             f"<div class='bg'></div><div class='dots'></div>{hdr}<div class='panel'><div class='inner'>{head}{body}</div></div>"
-            f"<div class='cap'>{_hl(caption)}</div><div class='foot'>{foot}</div>{RUNTIME}</body></html>")
+            f"<div class='cap'>{_hl(caption)}</div>"
+            + (f"<div style='position:absolute;left:60px;right:60px;bottom:100px;text-align:center;color:#6f7a74;font-size:20px'>"
+               f"{V.esc(' · '.join(used))}</div>" if used else "")
+            + f"<div class='foot'>{foot}</div>{RUNTIME}</body></html>")
 
 
 def _vsbar(label: str, a: float, b: float, ca: str, cb: str, d: float, dec: int = 2) -> str:
@@ -534,7 +549,48 @@ def caption(d: dict, x12: list | None = None, safe: bool = False) -> str:
     return "\n".join(lines)
 
 
+def prueba(home: str | None = None, away: str | None = None, safe: bool = False) -> str:
+    """Renders a complete preview WITH the voice, without publishing anything. Today's most famous match (from the
+    site's feed) or the one given. Returns the video path and opens it."""
+    import shutil
+    import time as _t
+    import goldglitch_social as S
+    S.load_env()
+    now = datetime.now(TZ)
+    facts = S.signed("/api/social/feed", {})
+    if home and away:
+        rows = [r for r in facts.get("upcoming") or [] if norm(r.get("home")) == norm(home) and norm(r.get("away")) == norm(away)]
+        r = rows[0] if rows else {"home": home, "away": away}
+        d = build(r["home"], r["away"], r.get("kickoffAt"), now)
+        got = (r, d) if d else None
+    else:
+        got = S.previa_match(facts, now)
+    if not got:
+        raise SystemExit("No encontré un partido con datos suficientes para la previa.")
+    r, d = got
+    print(f"La previa completa (prueba, no se publica): {r['home']} vs {r['away']} — {d.get('competicion')}")
+    V = _V()
+    V.set_safe(safe)
+    V.set_look("previa")
+    x12 = None if safe else (r.get("x12") if isinstance(r.get("x12"), list) else None)
+    tag = "prueba_previa_" + _t.strftime("%H%M%S")
+    video = V.reel_video(scenes(d, x12, safe=safe), tag)
+    out = os.path.join(HERE, "redes_salida", f"{tag}.mp4")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    shutil.copy(video, out)
+    print("\nTexto del post:\n" + caption(d, x12, safe=safe))
+    print(f"\nVideo: {out}")
+    try:
+        os.startfile(out)          # Windows: open it in the video player
+    except Exception:
+        pass
+    return out
+
+
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) >= 3:
-        print(json.dumps(build(sys.argv[1], sys.argv[2]), ensure_ascii=False, indent=1, default=str)[:6000])
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--prueba" in sys.argv:
+        prueba(*(args[:2] if len(args) >= 2 else []), safe="--tiktok" in sys.argv)
+    elif len(args) >= 2:
+        print(json.dumps(build(args[0], args[1]), ensure_ascii=False, indent=1, default=str)[:6000])
