@@ -1244,6 +1244,7 @@ LOOK_TRANSITIONS = {
     "terminal": ["pixelize", "slideup", "smoothleft", "zoomin"], "marcador": ["wipeleft", "slideup", "wiperight", "zoomin"],
     "ultima_hora": ["slideleft", "fadewhite", "slideright", "squeezev"], "neon": ["hlslice", "vrslice", "pixelize", "radial"],
     "editorial": ["fade", "smoothup", "fadeblack", "smoothleft"], "tablero": ["wipeup", "circleopen", "wipedown", "smoothright"],
+    "previa": ["slideleft", "fade", "slideleft", "smoothleft"],
 }
 
 
@@ -1257,7 +1258,7 @@ def set_look(look: str | None) -> None:
         f = None
     if f:
         LOOK.update(look=f["motor"], fmt=dict(f["fmt"]), id=f["id"])
-    elif look in LOOKS:
+    elif look in LOOKS or look == "previa":
         LOOK["look"] = look
 
 
