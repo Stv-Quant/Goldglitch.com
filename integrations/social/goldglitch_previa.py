@@ -215,6 +215,24 @@ def pl(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
 
+ORD = ["", "primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "séptimo", "octavo", "noveno", "décimo",
+       "undécimo", "duodécimo", "decimotercero", "decimocuarto", "decimoquinto", "decimosexto", "decimoséptimo",
+       "decimoctavo", "decimonoveno", "vigésimo"]
+
+
+def ordn(n: int) -> str:
+    """Position as it is said ("1º" is read badly by the voice)."""
+    return ORD[n] if 0 < n < len(ORD) else f"puesto {n}"
+
+
+def _s(x, d=1) -> str:
+    """A number as it is SAID: 2,00 → 2 · 1,50 → 1,5 · 0,79 → 0,8 (one decimal is enough out loud)."""
+    if not isinstance(x, (int, float)):
+        return str(x)
+    t = f"{round(x, d):.{d}f}".rstrip("0").rstrip(".")
+    return t.replace(".", ",")
+
+
 def _f(x, d=1) -> str:
     return f"{x:.{d}f}".replace(".", ",") if isinstance(x, (int, float)) else str(x)
 
@@ -248,16 +266,41 @@ def _V():
     return V
 
 
+def _cutout(uri: str) -> bool:
+    """A PNG/WebP with transparency: a player cut out from his background (pops out of the circle)."""
+    if not uri.startswith(("data:image/png", "data:image/webp")):
+        return False
+    try:
+        import io
+        from PIL import Image
+        im = Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
+        return im.mode in ("RGBA", "LA", "PA") and im.getchannel("A").getextrema()[0] < 250
+    except Exception:
+        return False
+
+
 def circle(name: str, size: int, ring: str, person: str | None = None) -> str:
-    """A player's photo if the person provided one, else the club's shirt (never a crest)."""
+    """A player's photo if the person provided one, else the club's shirt (never a crest). A cut-out PNG (transparent
+    background) pops out over the top of the circle, like the big preview accounts; a normal photo fills the circle."""
     src = foto(person) if person else None
     src = src or foto(name)
+    c1, _c2 = _V().club_colors(name)
+    bw = max(4, size // 28)
+    disc = (f"background:radial-gradient(circle at 50% 35%,{c1}cc,{c1}55 70%,#0b0a08);border:{bw}px solid {ring};"
+            f"box-shadow:0 0 40px {ring}55;border-radius:50%")
+    if src and _cutout(src):
+        top = int(size * .3)
+        mask = (f"radial-gradient(circle at 50% {top + size / 2:.0f}px,#000 {size / 2 - bw:.0f}px,transparent {size / 2 - bw + 1:.0f}px),"
+                f"linear-gradient(#000,#000) top/100% {top + size // 2}px no-repeat")
+        return (f"<div style='position:relative;width:{size}px;height:{size + top}px;margin-top:-{top}px'>"
+                f"<div style='position:absolute;left:0;bottom:0;width:{size}px;height:{size}px;{disc}'></div>"
+                f"<img src='{src}' style='position:absolute;left:50%;bottom:{bw}px;transform:translateX(-50%);height:{size + top - bw}px;"
+                f"width:auto;max-width:{int(size * 1.15)}px;object-fit:contain;object-position:bottom;"
+                f"-webkit-mask:{mask};mask:{mask}'></div>")
     inner = (f"<img src='{src}' style='width:100%;height:100%;object-fit:cover'>" if src
              else f"<div style='transform:scale(.78)'>{_V().badge(name, size)}</div>")
-    c1, _c2 = _V().club_colors(name)
-    return (f"<div style='width:{size}px;height:{size}px;border-radius:50%;overflow:hidden;display:flex;align-items:center;"
-            f"justify-content:center;background:radial-gradient(circle at 50% 35%,{c1}cc,{c1}55 70%,#0b0a08);"
-            f"border:{max(4, size // 28)}px solid {ring};box-shadow:0 0 40px {ring}55'>{inner}</div>")
+    return (f"<div style='width:{size}px;height:{size}px;overflow:hidden;display:flex;align-items:center;"
+            f"justify-content:center;{disc}'>{inner}</div>")
 
 
 CSS = """*{box-sizing:border-box;margin:0;padding:0}
@@ -405,7 +448,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                                 f"<div style='margin-top:10px;font-size:30px'>{f['v']}V · {f['e']}E · {f['d']}D</div></div>")
         body = (f"<div class='row' data-a='in' data-d='.3'>{card(h, hf, ch)}{card(a, af, ca)}</div>"
                 f"<div class='verdict' data-a='pop' data-d='1.2'>Cada uno, en su liga</div>")
-        say = (f"En su liga, {H} va {hf['pos']}º con {hf['pts']} puntos y {A} va {af['pos']}º con {af['pts']}.")
+        say = (f"En su liga, {H} va {ordn(hf['pos'])} con {hf['pts']} puntos y {A} va {ordn(af['pos'])} con {af['pts']}.")
         out.append((P(f"0{n} · cómo llegan", "Su liga", body, say), 6.0, "slide", say))
         n += 1
     if hf and af and h["liga_id"] == a["liga_id"]:
@@ -418,9 +461,13 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
         body = (f"<div class='row' data-a='in' data-d='.3'>{card(h, hf, ch)}{card(a, af, ca)}</div>"
                 + (f"<div class='note' data-a='in' data-d='.9' style='--c:{GOLD}'>Líder: {V.esc(lead['team'])} con {lead['pts']} puntos</div>" if lead else "")
                 + f"<div class='verdict' data-a='pop' data-d='1.3'>{gap} puntos de distancia entre los dos</div>")
-        say = (f"{H} es {hf['pos']}º con {hf['pts']} puntos y {A} es {af['pos']}º con {af['pts']}. "
+        say = (f"{H} es {ordn(hf['pos'])} con {hf['pts']} puntos y {A} es {ordn(af['pos'])} con {af['pts']}. "
                f"Los separan {gap} puntos.")
-        out.append((P(f"0{n} · la tabla", "Qué se juegan", body, say), 6.5, "slide", say))
+        playoff = re.search(r"playoff|semifinal|final|cuadrangular|liguilla|quarter", d.get("fase") or "", re.I)
+        if playoff:          # the regular-season table, said as such: today they play the knock-out phase
+            say = f"En el todos contra todos, {H} terminó {ordn(hf['pos'])} con {hf['pts']} puntos y {A} {ordn(af['pos'])} con {af['pts']}."
+        out.append((P(f"0{n} · la tabla" + (" · todos contra todos" if playoff else ""),
+                      "Cómo llegaron" if playoff else "Qué se juegan", body, say), 6.5, "slide", say))
         n += 1
     # 02-03 la forma
     for e, c, side in ((h, ch, "casa"), (a, ca, "fuera")):
@@ -458,10 +505,10 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                  f"<div class='lbl'>{V.esc(H)}</div></div><div style='text-align:center'><div class='big' style='font-size:120px;color:{ca}' "
                  f"data-a='count' data-v='{xa}' data-dec='2' data-d='1.6'>0</div><div class='lbl'>{V.esc(A)}</div></div></div>"
                  f"<div class='lbl' style='margin-top:10px;text-align:center'>Ataque de cada uno × defensa del rival × casa o fuera</div></div>")
-        say = (f"{H} marca {_f(h['gf'], 2)} goles por partido y {A} {_f(a['gf'], 2)}. Por eso calculamos "
-               f"{_f(xh, 2)} goles esperados para {H} y {_f(xa, 2)} para {A}.")
+        say = (f"{H} marca {_s(h['gf'], 1)} goles por partido y {A} {_s(a['gf'], 1)}. Por eso calculamos "
+               f"{_s(xh, 1)} goles esperados para {H} y {_s(xa, 1)} para {A}.")
     else:
-        say = f"{H} marca {_f(h['gf'], 2)} goles por partido y recibe {_f(h['gc'], 2)}. {A} marca {_f(a['gf'], 2)} y recibe {_f(a['gc'], 2)}."
+        say = f"{H} marca {_s(h['gf'], 1)} goles por partido y recibe {_s(h['gc'], 1)}. {A} marca {_s(a['gf'], 1)} y recibe {_s(a['gc'], 1)}."
     out.append((P(f"0{n} · ataque y defensa", "Goles", body, say), 7.5, "slide", say))
     n += 1
     # 06 remates
@@ -472,7 +519,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 + _vsbar("Posesión (%)", round(sh["posesion"] or 0), round(sa["posesion"] or 0), ch, ca, .9, 0)
                 + _vsbar("Córners por partido", round(sh["corners"] or 0, 1), round(sa["corners"] or 0, 1), ch, ca, 1.2, 1))
         more = H if sh["a_puerta"] >= sa["a_puerta"] else A
-        say = f"{more} remata más al arco: {_f(max(sh['a_puerta'], sa['a_puerta']))} tiros a puerta por partido."
+        say = f"{more} remata más al arco: {_s(max(sh['a_puerta'], sa['a_puerta']))} tiros a puerta por partido."
         out.append((P(f"0{n} · peligro real", "Remates", body, say), 6.5, "slide", say))
         n += 1
     # 07 cara a cara
