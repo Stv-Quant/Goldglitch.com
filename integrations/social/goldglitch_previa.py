@@ -316,7 +316,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#07100c;color:#f3f1ea
 .panel{position:absolute;top:220px;left:60px;width:960px;height:1340px;transform-origin:50% 30%}
 .inner{zoom:1.24}
 .kick{font-family:'JetBrains Mono',monospace;color:#d4af37;font-size:30px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
-.h1{font-family:'Big Shoulders Display',Anton,sans-serif;font-weight:900;font-size:110px;line-height:.95;text-transform:uppercase;margin-top:10px}
+.h1{font-family:'Big Shoulders Display',Anton,sans-serif;font-weight:900;font-size:100px;line-height:.95;text-transform:uppercase;margin-top:10px}
 .rule{height:6px;width:56%;background:linear-gradient(90deg,#d4af37,#d4af3700);margin:18px 0 34px;border-radius:9px}
 .card{background:#101a15;border:2px solid #1f2c25;border-radius:28px;padding:28px 30px}
 .row{display:flex;gap:24px}
@@ -526,7 +526,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
     if d.get("h2h"):
         rows = "".join(f"<div class='note' data-a='in' data-d='{.3 + i * .18:.2f}' style='--c:{GOLD};justify-content:space-between'>"
                        f"<span class='lbl'>{g['fecha']}</span><span>{V.esc(g['local'])}</span>"
-                       f"<span class='big' style='font-size:56px;color:{LIME}'>{g['marcador']}</span><span>{V.esc(g['visita'])}</span></div>"
+                       f"<span class='big' style='font-size:56px;color:{LIME};white-space:nowrap;flex:none'>{g['marcador']}</span><span>{V.esc(g['visita'])}</span></div>"
                        for i, g in enumerate(d["h2h"]))
         last = d["h2h"][0]
         say = f"La última vez: {last['local']} {last['marcador'].replace('-', ' a ')} {last['visita']}."
@@ -549,7 +549,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 f"<div class='lbl'>{top['asist']} asistencias · {top['pj']} partidos</div></div></div>{rest}"
                 f"<div class='verdict' data-a='pop' data-d='1.6'>{e['ult5_gf']} goles en sus últimos 5 partidos</div>")
         say = f"La clave de {e['nombre']}: {top['jugador']}, con {top['goles']} goles en la liga."
-        out.append((P(f"0{n} · jugadores", f"La clave de {e['nombre']}"[:28], body, say), 6.5, "slide", say))
+        out.append((P(f"0{n} · {e['nombre']}", "La clave", body, say), 6.5, "slide", say))
         n += 1
     # 09 el modelo (never on TikTok)
     parts = [p for p in (x12 or []) if p is not None]
