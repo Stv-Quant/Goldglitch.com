@@ -175,7 +175,7 @@ def pausado(text: str) -> str:
 
 def _tempo(res: list) -> list:
     """Slow the narration down a little (pitch kept): REDES_VOZ_TEMPO, 0.9 by default in the serious tone."""
-    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "0.80"))   # 15 % slower than 0.94 (Dec 2026)
+    tempo = float(os.environ.get("REDES_VOZ_TEMPO", "0.86"))   # 0.80 + 7 % (Dec 2026)
     if abs(tempo - 1) < 0.01:
         return res
     try:
