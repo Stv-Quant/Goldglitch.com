@@ -244,7 +244,8 @@ def _say_many(items: list[tuple[str, str]]) -> list:
         return [None] * len(items)
     fd, spec = tempfile.mkstemp(suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"jobs": jobs, "ref": REF if os.path.exists(REF) else None,
+        lora = os.environ.get("REDES_VOZ_LORA") or os.path.join(HERE, "modelos_ia", "voz_lora.pt")
+        json.dump({"jobs": jobs, "ref": REF if os.path.exists(REF) else None, "lora": lora if os.path.exists(lora) else None,
                    "exaggeration": float(os.environ.get("REDES_VOZ_EMOCION", "0.6")),
                    # cfg 0: the model follows the reference's pace and accent instead of its own "standard" Spanish
                    "cfg": float(os.environ.get("REDES_VOZ_RITMO", "0.0")), "temperature": float(os.environ.get("REDES_VOZ_TEMP", "0.7"))}, f, ensure_ascii=False)
