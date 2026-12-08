@@ -413,6 +413,18 @@ def _pick(seed: str, options: list[str]) -> str:
     return options[int(hashlib.md5(seed.encode()).hexdigest(), 16) % len(options)]
 
 
+def _hablado(x: float, uno: str = "gol", varios: str = "goles") -> str:
+    """A rate said the way people say it: 1.44 → "casi un gol y medio", 2.1 → "dos goles", 0.6 → "medio gol"."""
+    n = round(float(x) * 2) / 2
+    pre = "casi " if x < n - 0.07 else "algo más de " if x > n + 0.12 else ""
+    w = {0: f"ningún {uno}", 0.5: f"medio {uno}", 1: f"un {uno}", 1.5: f"un {uno} y medio"}.get(n)
+    if w is None:
+        num = ["", "", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"]
+        e = int(n)
+        w = f"{num[e] if e < len(num) else e} {varios}" + (" y medio" if n != e else "")
+    return pre + w
+
+
 def _goles(x: float) -> str:
     return f"{_s(x, 1)} {'gol' if _s(x, 1) == '1' else 'goles'}"
 
@@ -440,7 +452,9 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                                f"¡Ave María, qué partidazo! {instancia.capitalize()}: {H} contra {A}. ¿Quién se rompe primero?",
                                f"{instancia.capitalize()} se juega hoy. {H} contra {A}. ¿Vos ya sabés quién llega mejor?"])
     elif a["fuera"]["pj"] >= 4 and a["fuera"]["v"] >= a["fuera"]["pj"] * .6:
-        hook = f"{A} ganó {a['fuera']['v']} de sus {a['fuera']['pj']} partidos fuera. ¿Puede con {H}?"
+        hook = (f"¡Uy! {A} ganó todos sus partidos de visitante, {a['fuera']['v']} de {a['fuera']['pj']}. ¿Será que {H} lo frena?"
+                if a["fuera"]["v"] == a["fuera"]["pj"] else
+                f"{A} ganó {a['fuera']['v']} de sus {a['fuera']['pj']} partidos de visitante. ¿Puede con {H}?")
     elif h["casa"]["pj"] >= 4 and h["casa"]["d"] == 0:
         hook = f"{H} no pierde en casa en toda la temporada. ¿Lo rompe {A}?"
     elif h["forma"].count("V") >= 8 or a["forma"].count("V") >= 8:
@@ -483,11 +497,14 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
         body = (f"<div class='row' data-a='in' data-d='.3'>{card(h, hf, ch)}{card(a, af, ca)}</div>"
                 + (f"<div class='note' data-a='in' data-d='.9' style='--c:{GOLD}'>Líder: {V.esc(lead['team'])} con {lead['pts']} puntos</div>" if lead else "")
                 + f"<div class='verdict' data-a='pop' data-d='1.3'>{gap} puntos de distancia entre los dos</div>")
-        say = (f"{H} es {ordn(hf['pos'])} con {hf['pts']} puntos y {A} es {ordn(af['pos'])} con {af['pts']}. "
-               f"Los separan {gap} puntos.")
+        say = _pick(k + "t", [f"Arranquemos por la tabla: {H} va {ordn(hf['pos'])}, con {hf['pts']} puntos, y {A} va {ordn(af['pos'])}, con {af['pts']}. "
+                              f"{'O sea, están pegaditos.' if gap <= 3 else f'Hay {gap} puntos de diferencia, que no es poquito.'}",
+                              f"¿Cómo están en la tabla? {H}, {ordn(hf['pos'])} con {hf['pts']}. {A}, {ordn(af['pos'])} con {af['pts']}. "
+                              f"{'Nada los separa, prácticamente.' if gap <= 3 else f'{gap} puntos de distancia, ojo.'}"])
         playoff = re.search(r"playoff|semifinal|final|cuadrangular|liguilla|quarter", d.get("fase") or "", re.I)
         if playoff:          # the regular-season table, said as such: today they play the knock-out phase
-            say = f"En el todos contra todos, {H} terminó {ordn(hf['pos'])} con {hf['pts']} puntos y {A} {ordn(af['pos'])} con {af['pts']}."
+            say = _pick(k + "t", [f"Pa' que te ubiqués: en el todos contra todos, {H} terminó {ordn(hf['pos'])}, con {hf['pts']} puntos, y {A} {ordn(af['pos'])}, con {af['pts']}.",
+                                  f"Repasemos cómo llegaron: {A} cerró el todos contra todos {ordn(af['pos'])}, con {af['pts']} puntos, y {H} {ordn(hf['pos'])}, con {hf['pts']}."])
         out.append((P(f"0{n} · la tabla" + (" · todos contra todos" if playoff else ""),
                       "Cómo llegaron" if playoff else "Qué se juegan", body, say), 6.5, "slide", say))
         n += 1
@@ -500,9 +517,16 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 else "sólido" if v >= 4 and de <= 2 else "irregular")
         body = (f"<div class='lbl' data-a='in' data-d='.2'>Últimos {len(f)} partidos de liga</div>"
                 f"<div style='display:flex;gap:12px;flex-wrap:wrap;margin-top:16px'>{chips}</div>{_curve(e['curva'], c)}")
-        say = (f"{e['nombre']} llega {mood}: {pl(v, 'victoria')}, {pl(em, 'empate')} y {pl(de, 'derrota')} "
-               f"en sus últimos {len(f)}." + (" ¿Hoy se suelta?" if mood == "de empate en empate" else
-                                              " ¿Quién lo frena?" if mood == "en racha" else ""))
+        g, ee, dd = (pl(v, "victoria").replace("1 victoria", "una"), pl(em, "empate").replace("1 empate", "uno"),
+                     pl(de, "derrota").replace("1 derrota", "una"))
+        otro = side == "fuera"          # the second team gets other words, so the two scenes never sound the same
+        say = {"en racha": (f"Y {e['nombre']} no se queda atrás: {v} victorias en los últimos {len(f)}. Está encendido."
+                            if otro else f"¿Y cómo llega {e['nombre']}? Volando: de los últimos {len(f)}, ganó {v}. ¿Quién lo frena?"),
+               "en crisis": f"{e['nombre']}, en cambio, viene golpeado: solo {g} en los últimos {len(f)}. Necesita reaccionar ya.",
+               "de empate en empate": f"{e['nombre']} viene de empate en empate, ¿sí ves? {em} empates en los últimos {len(f)}. ¿Hoy se suelta?",
+               "sólido": (f"{e['nombre']} también llega bien parado: ganó {v} de los últimos {len(f)} y perdió apenas {de}."
+                          if otro else f"¿Y cómo llega {e['nombre']}? Bien, la verdad: de los últimos {len(f)} ganó {v} y solo perdió {de}."),
+               }.get(mood, f"{e['nombre']} viene irregular: {g}, {ee} y {dd} en los últimos {len(f)}. Un día sí, otro no.")
         out.append((P(f"0{n} · su momento", f"{e['nombre']}: {mood}", body, say), 6.5, "slide", say))
         n += 1
     # 04 factor campo
@@ -514,7 +538,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
             + _vsbar("Goles en contra por partido", round(hc["gc"], 2), round(af_["gc"], 2), ch, ca, 1.0)
             + f"<div class='note' data-a='in' data-d='1.4' style='--c:{ca}'><span class='big' style='font-size:64px;color:{ca}'>"
               f"{af_['v']}/{af_['pj']}</span> {V.esc(A)} ganó {af_['v']} de sus {af_['pj']} salidas</div>")
-    say = (f"Mirá, ve: en casa, {H} suma {hc['v']} victorias en {hc['pj']} partidos. Y de visita, {A} ganó {af_['v']} de {af_['pj']}.")
+    say = _pick(k + "c", [f"Mirá, ve: en su casa, {H} ganó {hc['v']} de {hc['pj']}. Y {A}, de visitante, ganó {af_['v']} de {af_['pj']}.",
+                          f"Y aquí pesa la localía: {H} ganó {hc['v']} de sus {hc['pj']} partidos en casa, y {A} se trajo {af_['v']} victorias de {af_['pj']} salidas."])
     out.append((P(f"0{n} · casa vs fuera", "El factor campo", body, say), 7.0, "slide", say))
     n += 1
     # 05 goles
@@ -529,10 +554,13 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                  f"<div class='lbl'>{V.esc(H)}</div></div><div style='text-align:center'><div class='big' style='font-size:120px;color:{ca}' "
                  f"data-a='count' data-v='{xa}' data-dec='2' data-d='1.6'>0</div><div class='lbl'>{V.esc(A)}</div></div></div>"
                  f"<div class='lbl' style='margin-top:10px;text-align:center'>Ataque de cada uno × defensa del rival × casa o fuera</div></div>")
-        say = (f"{H} marca {_goles(h['gf'])} por partido y {A} {_goles(a['gf'])}. Por eso nuestro cálculo de goles "
-               f"esperados queda así: {H}, {_s(xh, 1)}; {A}, {_s(xa, 1)}.")
+        say = (f"{H} mete {_hablado(h['gf'])} por partido, y {A}, {_hablado(a['gf'])}. "
+               + (f"Con eso, nuestro cálculo les da a los dos lo mismo: {_hablado(xh, 'gol esperado', 'goles esperados')} cada uno."
+                  if _hablado(xh) == _hablado(xa) else
+                  f"Con eso, nuestro cálculo le da a {H} {_hablado(xh, 'gol esperado', 'goles esperados')}, y a {A}, {_hablado(xa, 'gol esperado', 'goles esperados')}."))
     else:
-        say = f"{H} marca {_s(h['gf'], 1)} goles por partido y recibe {_s(h['gc'], 1)}. {A} marca {_s(a['gf'], 1)} y recibe {_s(a['gc'], 1)}."
+        say = (f"{H} mete {_hablado(h['gf'])} por partido y le hacen {_hablado(h['gc'])}. "
+               f"{A} mete {_hablado(a['gf'])} y recibe {_hablado(a['gc'])}.")
     out.append((P(f"0{n} · ataque y defensa", "Goles", body, say), 7.5, "slide", say))
     n += 1
     # 06 remates
@@ -544,7 +572,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 + _vsbar("Córners por partido", round(sh["corners"] or 0, 1), round(sa["corners"] or 0, 1), ch, ca, 1.2, 1))
         more = H if sh["a_puerta"] >= sa["a_puerta"] else A
         say = (_pick(k + "r", ["Pilas con este dato: ", "Ojo: ", "Ombe, mirá esto: "])
-               + f"{more} remata más al arco, {_s(max(sh['a_puerta'], sa['a_puerta']))} tiros a puerta por partido.")
+               + f"el que más llega es {more}, con {_hablado(max(sh['a_puerta'], sa['a_puerta']), 'tiro al arco', 'tiros al arco')} por partido.")
         out.append((P(f"0{n} · peligro real", "Remates", body, say), 6.5, "slide", say))
         n += 1
     # 07 cara a cara
@@ -574,8 +602,12 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 f"<span class='lbl' style='font-size:40px;margin-bottom:22px'>goles</span></div>"
                 f"<div class='lbl'>{top['asist']} asistencias · {top['pj']} partidos</div></div></div>{rest}"
                 f"<div class='verdict' data-a='pop' data-d='1.6'>{e['ult5_gf']} goles en sus últimos 5 partidos</div>")
-        say = f"La clave de {e['nombre']}: {top['jugador']}, con {pl(top['goles'], 'gol').replace('gols', 'goles')} en la liga. ¡Qué nota!" \
-            if top["goles"] >= 8 else f"La clave de {e['nombre']}: {top['jugador']}, con {pl(top['goles'], 'gol').replace('gols', 'goles')} en la liga."
+        ng = pl(top['goles'], 'gol').replace('gols', 'goles')
+        ng = 'un gol' if top['goles'] == 1 else ng
+        say = (_pick(k + e["nombre"], [f"¿Y a quién hay que mirar en {e['nombre']}? A {top['jugador']}: lleva {ng} en la liga.",
+                                      f"En {e['nombre']}, el que hay que cuidar es {top['jugador']}, con {ng}.",
+                                      f"La figura de {e['nombre']} es {top['jugador']}: {ng} en la liga."])
+               + (" ¡Qué nota!" if top["goles"] >= 8 else ""))
         out.append((P(f"0{n} · {e['nombre']}", "La clave", body, say), 6.5, "slide", say))
         n += 1
     # 09 el modelo (never on TikTok)
@@ -590,8 +622,10 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                           for i, (v, c, lab) in enumerate(((ph, ch, H), (pd, '#9aa69e', 'Empate'), (pa, ca, A))))
                 + f"</div><div class='bar' style='height:36px;margin-top:26px'>{seg(ph, ch, 1.0)}{seg(pd, '#5d6863', 1.2)}{seg(pa, ca, 1.4)}</div></div>"
                 f"<div class='verdict' data-a='pop' data-d='1.9'>Analizamos, no recomendamos. ¿Cómo lo ves tú?</div>")
-        say = (f"Nuestro modelo: de cada 100 partidos como este, {H} gana {ph}, hay {pd} empates y {A} gana {pa}. "
-               f"Eso dicen los datos; la última palabra la tiene la cancha. ¿Y vos cómo lo ves? Contame en los comentarios.")
+        say = (f"¿Y qué dice nuestro modelo? Que de cada cien partidos así, {H} gana {ph}, empatan {pd} y {A} se lo lleva en {pa}. "
+               + _pick(k + "m", ["Pero bueno, eso es el papel; la que manda es la cancha. ¿Y vos cómo lo ves? Contame.",
+                                 "Eso dicen los números, pero el fútbol es fútbol. ¿Vos qué decís? Te leo en los comentarios.",
+                                 "Ahora, vos sabés que en el fútbol todo puede pasar. ¿Quién gana para vos? Contame abajo."]))
         out.append((P(f"0{n} · el modelo", "Lo que espera", body, say), 8.0, "punch", say))
     else:
         q = f"¿Quién se lo lleva: {H} o {A}? Te leo en comentarios."

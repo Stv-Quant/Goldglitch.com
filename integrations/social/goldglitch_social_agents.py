@@ -315,10 +315,21 @@ HOOKS (el gancho decide todo en el primer segundo y medio; es lo más importante
   video: nunca prometas algo que el video no muestra. Máximo 12 palabras.
 - Nada de ganchos genéricos ("mirá esto", "los datos de hoy", "3 partidos, 1 dato", "el dato que nadie mira").
 - No uses la palabra "parche" en ganchos ni títulos.
-- voz_cierre: cierre (máx. 30 palabras), tono serio y pausado: somos cien por ciento objetivos, solo datos; el historial
+- voz_cierre: cierre (máx. 30 palabras), cálido y relajado, como quien se despide de un amigo: somos cien por ciento objetivos, solo datos; el historial
   es público (aciertos y fallos); EGG es GRATIS: solo te registrás para recibir las alertas y ver las estadísticas a
   detalle, no cobramos nada; el enlace está en el primer comentario (en Facebook: 'en la página').
-VOZ DEL VIDEO: narrador serio y pausado, de documental; frases cortas, una idea por frase, sin gritos ni exclamaciones seguidas. Siempre deja claro que somos objetivos (solo datos, sin opiniones), que el historial es público y que todo está en la página.
+VOZ DEL VIDEO (todo lo que empieza por voz_ y cada "voz" de las escenas): habla un hincha colombiano que sabe de datos y
+  le está contando algo a un amigo, no un locutor leyendo un boletín. Cómo suena humano:
+  - Ritmo variado: una frase corta, otra más larga; preguntas de verdad al que mira ("¿vos qué decís?", "¿sí ves?").
+  - Conectores de conversación, uno por frase como mucho y sin repetir en la pieza: "mirá", "ojo", "o sea", "y ahí
+    está lo bueno", "pa' que te ubiqués", "la verdad". Un giro paisa o valluno suelto ("ve", "ombe", "parce", "qué nota")
+    está bien; no lo metas en cada frase.
+  - Los números se dicen como la gente: "casi dos goles por partido", "seis de los últimos diez", "más o menos la mitad";
+    nunca más de un número por frase ni decimales leídos ("uno coma cuatro dos").
+  - Una reacción corta y genuina donde el dato sorprende ("¡uy!", "qué cosa", "imaginate") vale más que tres adjetivos.
+  - Prohibido sonar a documental, a comunicado o a manual: nada de "cabe resaltar", "es importante mencionar", "en
+    conclusión", "a continuación", "cabe destacar", ni frases que empiecen todas igual.
+  Somos objetivos (solo datos, sin opiniones), el historial es público y todo está en la página: dilo una vez, natural.
 GRATIS (decirlo en cada pieza, con naturalidad): EGG es gratuito. Registrarse sirve para recibir alertas de los
 partidos y ver las estadísticas a detalle; no se cobra nada. Nunca hables de planes de pago, precios ni suscripciones.
 MARCAS: NUNCA nombres casas de apuestas ni ligas por su patrocinador de apuestas (di "liga colombiana", no "Liga BetPlay"); nada de raspa y gana, loterías ni dinero.

@@ -401,7 +401,11 @@ def previa_match(facts: dict, now: datetime, shown: set[str] | None = None) -> t
           and r.get("kickoffAt") and float(r["kickoffAt"]) / 1000 > now.timestamp() + 45 * 60
           and float(r["kickoffAt"]) / 1000 < now.timestamp() + 20 * 3600 and match_key(r) not in (shown or set())]
     fame = lambda r: sum(f in (r["home"] + " " + r["away"]).lower() for f in V.FAMOUS)
-    for r in sorted(up, key=lambda r: (-fame(r), float(r["kickoffAt"])))[:8]:
+    import goldglitch_foco as F
+    fo = F.foco(facts.get("upcoming") or [], now)
+    fr = F.franja(now.strftime("%H:%M"), fo)          # Champions days: Champions by day, BetPlay at night
+    group = lambda r: 0 if (fr == "dia" and F.es_champions(r)) or (fr == "noche" and F.es_colombia(r)) else 1
+    for r in sorted(up, key=lambda r: (group(r), -fame(r), float(r["kickoffAt"])))[:8]:
         d = PV.build(r["home"], r["away"], r["kickoffAt"], now)
         if d:
             return r, d
@@ -777,15 +781,15 @@ FOMO_SHARE = {"tiktok": 0.7}        # TikTok: mostly curiosity pieces; elsewhere
 
 LOOK_BRIEF = {   # one brand voice (a private members' data club), five rooms + the signal
     "senal": "SEÑAL (el estilo de la landing): polvo de partículas que pasa de ruido a dato; subtítulos palabra por "
-             "palabra, ventana de terminal, sello y círculo a mano; ritmo pausado. Tono: una idea por escena, frases "
-             "cortas que se leen al ritmo de la voz ('Ruido. Ruido. Y de pronto, un número.')",
+             "palabra, ventana de terminal, sello y círculo a mano; ritmo tranquilo. Tono: una idea por escena, conversado y cercano, frases "
+             "cortas que se leen al ritmo de la voz ('Puro ruido, ¿cierto? Y de pronto, mirá: un número.')",
     "toon": "DIBUJO ANIMADO: colores planos y vivos, rayos de sol, el Pibe (la mascota de EGG, un balón con cara) que "
             "reacciona y habla; letras que rebotan y globos de cómic. Tono: cercano, divertido y curioso, como contarle "
             "algo increíble a un amigo; frases cortas con ritmo ('¿Te cuento algo loco? Mira esto.')",
     "club": "EL SALÓN DEL CLUB: negro y oro, sello de socio; tono de quien entra sin hacer fila: pocas palabras, "
-            "seguras ('Esta noche el dato es uno solo.')",
-    "stmoritz": "ST. MORITZ: crema, azul alpino y oro viejo, aire de temporada de invierno; tono sereno y elegante, "
-                "como invitación privada ('Temporada de Champions. Reservado para quien mira los números.')",
+            "seguras pero de tú a tú ('Esta noche el dato es uno solo, ve.')",
+    "stmoritz": "ST. MORITZ: crema, azul alpino y oro viejo, aire de temporada de invierno; tono sereno y elegante pero cálido, "
+                "como invitación privada de un amigo ('Temporada de Champions. Reservado para quien mira los números.')",
     "esmeralda": "ESMERALDA: verde profundo con vetas de oro, mucho estilo y calle de lujo; tono con swagger, "
                  "confiado, juvenil, con personalidad propia ('El verde es el color del que ya lo sabía.')",
     "bbc": "CLUB DE MILLONARIOS: azul noche, diamantes y oro; tono de conversación entre socios, ambición sin "
@@ -847,6 +851,10 @@ def anchor_pick(facts: dict, now: datetime, soon: float, shown: set[str] | None,
     pool = [r for r in facts.get("upcoming") or [] if float(r.get("p") or 0) >= ANCHOR_P
             and float(r.get("kickoffAt") or 0) > soon and same_day(r, now)]
     pool = [r for r in pool if V.top_league(r.get("league"))] or pool
+    import goldglitch_foco as F
+    fo = F.foco(facts.get("upcoming") or [], now)
+    if fo["modo"] == "champions":                  # Champions day: the day's pick is a Champions pick when there is one
+        pool = [r for r in pool if F.es_champions(r)] or pool
     if not pool:
         return None
     unshown = [r for r in pool if match_key(r) not in (shown or set())]
