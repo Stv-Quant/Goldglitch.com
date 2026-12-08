@@ -218,6 +218,7 @@ def inputs(facts: dict | None, log=print) -> dict:
             "rachas_reales": [f"{x['equipo']}: {x['texto']} (hoy vs {x['rival']}, {x['league']})" for x in rachas[:12]],
             "rendimiento": performance(),
             "foco_del_dia": fo["texto"],
+            "sorpresas_del_dia": sorpresas(facts),
             "libro_del_nicho": _niche()}
 
 
@@ -248,7 +249,11 @@ Cómo investigas:
 5. Si el material trae "foco_del_dia", mándalo él: los días de Champions League, la mayoría de historias (3 o 4 de 5) son
    de la Champions y llevan "franja":"dia"; 1 o 2 son de la Liga BetPlay u otras ligas de la noche, con "franja":"noche".
    Los demás días, "franja":"todo".
-6. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
+6. "sorpresas_del_dia" son resultados que nuestro modelo daba casi imposibles y pasaron (ej. 3 de cada 100). Son oro:
+   la más fuerte va SIEMPRE como historia (fuerza 9), contada como algo increíble ("esto pasa 3 de cada 100 veces, y
+   pasó"; "ni nuestro modelo lo veía venir"), nunca como "el modelo falló" ni con tono de disculpa. Confirma el
+   resultado en la web.
+7. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
    en el gancho); repítela con otra historia. Lo que "murieron" no se repite.
 
 FECHAS (obligatorio): cada historia es de HOY o de AYER, o es un partido/evento de hoy o mañana. Confirma en la web la
@@ -368,9 +373,47 @@ def _plan(pl) -> dict:
     return {k: v for k, v in out.items() if v}
 
 
+def sorpresas(facts: dict | None) -> list[dict]:
+    """Results our model gave almost no chance (15 % or less) and that happened anyway: told as the incredible thing
+    they are ("this happens 3 times in 100"), never as "the model failed"."""
+    out = []
+    for r in (facts or {}).get("sorpresas") or []:
+        try:
+            pg = float(r["pGanador"])
+            hs, as_ = int(r["homeScore"]), int(r["awayScore"])
+            ko = datetime.fromtimestamp(float(r["kickoffAt"]) / 1000, TZ)
+        except (KeyError, TypeError, ValueError):
+            continue
+        local = r.get("ganador") == "home"
+        win, lose = (r["home"], r["away"]) if local else (r["away"], r["home"])
+        n = max(1, round(pg * 100))
+        marcador = f"{max(hs, as_)}-{min(hs, as_)}"
+        donde = "en su casa" if local else f"de visitante, en casa del {lose}"
+        out.append({"ganador": win, "perdedor": lose, "liga": r.get("league") or "", "marcador": marcador,
+                    "fecha": ko.strftime("%Y-%m-%d"), "de_cada_100": n,
+                    "texto": (f"{win} le ganó {marcador} a {lose} {donde} ({r.get('league')}, {ko:%d/%m}). Nuestro modelo le daba "
+                              f"al {win} {n} de cada 100: en {100 - n} de cada 100 partidos así, eso no pasa. Pasó.")})
+    return out[:6]
+
+
+def _sorpresa_story(x: dict) -> dict:
+    n = x["de_cada_100"]
+    return {"titular": f"{x['ganador']} le ganó {x['marcador']} a {x['perdedor']}",
+            "por_que_hoy": f"resultado increíble de {x['liga']}: pasa {n} de cada 100 veces",
+            "fuentes": [x["texto"]], "debate": f"¿Milagro del {x['ganador']} o el {x['perdedor']} se confió?",
+            "postura_a": f"Fue mérito del {x['ganador']}: jugó el partido de su vida",
+            "postura_b": f"Fue culpa del {x['perdedor']}: lo tenía ganado y se relajó",
+            "dato": f"De cada 100 partidos así, el {x['ganador']} ganaba {n}. Ni nuestro modelo lo veía venir.",
+            "fuente_dato": "sorpresas_del_dia",
+            "ganchos": [f"Esto pasa {n} veces de cada 100. Y pasó.",
+                        f"El {x['perdedor']} perdió un partido que ganaba {100 - n} de cada 100 veces",
+                        f"¿Viste lo del {x['ganador']}? Esto casi nunca pasa"],
+            "formatos": ["reel", "sabias_que"], "fuerza": 9, "fecha_del_hecho": x["fecha"], "tipo": "ya_paso", "franja": "todo"}
+
+
 def fallback(inp: dict) -> dict:
     """No AI available: the stories come straight from the biggest football searches and the headlines."""
-    hist, used = [], []
+    hist, used = [_sorpresa_story(x) for x in (inp.get("sorpresas_del_dia") or [])[:1]], []
     rachas = inp.get("rachas_reales") or []
     for t in inp.get("busquedas_futbol") or []:
         key = " ".join([t["busqueda"]] + list(t.get("noticias") or []))
@@ -441,6 +484,11 @@ def build(facts: dict | None, log=print, force: bool = False) -> dict:
     CTX["today"], CTX["games"] = today, [g for g in (facts or {}).get("upcoming") or [] if isinstance(g, dict)]
     raw = research(inp, today, log)
     hist = [c for i, h in enumerate(raw.get("historias") or []) if isinstance(h, dict) and (c := _clean(h, i))][:5]
+    top = (inp.get("sorpresas_del_dia") or [None])[0]
+    if top and not any(_norm(top["ganador"]) in _norm(h["titular"] + " " + h.get("dato", "")) for h in hist):
+        extra = _clean(_sorpresa_story(top), len(hist))          # the incredible result of the day is never missing
+        if extra:
+            hist = [extra] + hist[:4]
     if len(hist) < 2:
         fb = fallback(inp)
         hist = (hist + [h for h in fb["historias"] if all(similarity(h["titular"], x["titular"]) < 0.4 for x in hist)])[:5]

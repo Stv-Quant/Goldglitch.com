@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
  * - intl: NBA / NHL strongest pick (≥60%) per game in the next 36 h, for the international audience
  * - results: picks settled in the last 36 h (won / lost)
  * - record: hit rate of settled picks over 7 days, 30 days and all time
+ * - sorpresas: football results of the last 36 h where the winner had 15 % or less in our model (the incredible ones)
  * Every number the agents publish comes from here; they never make one up.
  */
 export async function POST(req: Request) {
@@ -50,12 +51,25 @@ export async function POST(req: Request) {
             'd30', json_object('won', sum(status = 'won' AND kickoff_at > ?1 - 30 * 86400000), 'n', sum(status IN ('won','lost') AND kickoff_at > ?1 - 30 * 86400000)),
             'all', json_object('won', sum(status = 'won'), 'n', sum(status IN ('won','lost'))))
             FROM tracked_picks WHERE kind = 'featured' AND p >= 0.8) AS record,
-         (SELECT count(*) FROM matches WHERE kickoff_at > ?1 AND kickoff_at < ?1 + 36 * 3600000) AS matches36h`,
+         (SELECT count(*) FROM matches WHERE kickoff_at > ?1 AND kickoff_at < ?1 + 36 * 3600000) AS matches36h,
+         (SELECT COALESCE(json_group_array(json(x)), '[]') FROM (
+            SELECT json_object('matchId', m.id, 'league', c.name, 'home', h.name, 'away', a.name, 'kickoffAt', m.kickoff_at,
+                     'homeScore', m.home_score, 'awayScore', m.away_score, 'x12', json_array(pr.p_home, pr.p_draw, pr.p_away),
+                     'ganador', CASE WHEN m.home_score > m.away_score THEN 'home' ELSE 'away' END,
+                     'pGanador', CASE WHEN m.home_score > m.away_score THEN pr.p_home ELSE pr.p_away END) AS x
+              FROM matches m JOIN competitions c ON c.id = m.competition_id JOIN teams h ON h.id = m.home_team_id
+              JOIN teams a ON a.id = m.away_team_id
+              JOIN predictions pr ON pr.match_id = m.id
+               AND pr.generated_at = (SELECT max(p2.generated_at) FROM predictions p2 WHERE p2.match_id = m.id)
+             WHERE m.status = 'finished' AND m.sport = 'football' AND m.kickoff_at > ?1 - 36 * 3600000
+               AND m.home_score <> m.away_score
+               AND (CASE WHEN m.home_score > m.away_score THEN pr.p_home ELSE pr.p_away END) <= 0.15
+             ORDER BY (CASE WHEN m.home_score > m.away_score THEN pr.p_home ELSE pr.p_away END) LIMIT 10)) AS sorpresas`,
     )
     .bind(now)
-    .first<{ upcoming: string; intl: string; results: string; record: string; matches36h: number }>();
+    .first<{ upcoming: string; intl: string; results: string; record: string; matches36h: number; sorpresas: string }>();
   return new Response(
-    `{"ok":true,"now":${now},"matches36h":${r?.matches36h ?? 0},"upcoming":${r?.upcoming ?? "[]"},"intl":${r?.intl ?? "[]"},"results":${r?.results ?? "[]"},"record":${r?.record ?? "{}"}}`,
+    `{"ok":true,"now":${now},"matches36h":${r?.matches36h ?? 0},"upcoming":${r?.upcoming ?? "[]"},"intl":${r?.intl ?? "[]"},"results":${r?.results ?? "[]"},"record":${r?.record ?? "{}"},"sorpresas":${r?.sorpresas ?? "[]"}}`,
     { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } },
   );
 }
