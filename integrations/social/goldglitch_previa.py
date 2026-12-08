@@ -162,6 +162,7 @@ def build(home: str, away: str, kickoff_ms: float | None = None, now: datetime |
         comp = fx[0] if fx else None
         out = {"home": home, "away": away, "espn": [H, A], "competicion": LEAGUE_NAME.get(comp or "", comp or ""),
                "fase": (fx[1] if fx else "") or "", "equipos": []}
+        ALIAS.update({norm(home): H, norm(away): A})
         for team in (H, A):
             allg = _games(c, team, far)
             lg = comp if comp and comp not in CUPS else _domestic(allg)
@@ -238,6 +239,7 @@ def _f(x, d=1) -> str:
 
 
 CREDITS: list[str] = []     # photo credits used in the scene being drawn (shown small at the bottom)
+ALIAS: dict[str, str] = {}   # shown name → ESPN name, so redes_fotos/ files can use either spelling
 
 
 def foto(name: str) -> str | None:
@@ -283,7 +285,7 @@ def circle(name: str, size: int, ring: str, person: str | None = None) -> str:
     """A player's photo if the person provided one, else the club's shirt (never a crest). A cut-out PNG (transparent
     background) pops out over the top of the circle, like the big preview accounts; a normal photo fills the circle."""
     src = foto(person) if person else None
-    src = src or foto(name)
+    src = src or foto(name) or foto(ALIAS.get(norm(name), ""))
     c1, _c2 = _V().club_colors(name)
     bw = max(4, size // 28)
     disc = (f"background:radial-gradient(circle at 50% 35%,{c1}cc,{c1}55 70%,#0b0a08);border:{bw}px solid {ring};"
