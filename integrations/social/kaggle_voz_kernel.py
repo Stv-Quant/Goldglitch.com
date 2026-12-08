@@ -36,10 +36,14 @@ try:
     sh("git clone -q https://github.com/Ahmed-Ezzat20/chatterbox-finetuning-multilingual.git /kaggle/temp/ft "
        "&& cd /kaggle/temp/ft && git checkout -q __FT_COMMIT__")
     zp = glob.glob("/kaggle/input/**/voz.zip", recursive=True)
-    if not zp:
-        raise RuntimeError("no encontré voz.zip en el dataset")
-    data = "/kaggle/temp/voz"
-    zipfile.ZipFile(zp[0]).extractall(data)
+    md = glob.glob("/kaggle/input/**/metadata.csv", recursive=True)
+    if zp:
+        data = "/kaggle/temp/voz"
+        zipfile.ZipFile(zp[0]).extractall(data)
+    elif md:                                   # Kaggle unpacks uploaded zips by itself
+        data = os.path.dirname(md[0])
+    else:
+        raise RuntimeError("no encontré las grabaciones (voz.zip / metadata.csv) en el dataset")
     n = sum(1 for _ in open(os.path.join(data, "metadata.csv"), encoding="utf-8")) - 1
     log(f"dataset: {n} clips")
 
