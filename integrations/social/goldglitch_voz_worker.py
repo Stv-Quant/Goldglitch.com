@@ -13,6 +13,24 @@ import torch
 import torchaudio
 
 
+def merge_lora(model, path: str, device: str) -> int:
+    """Fold the owner's trained voice adapter (redes: goldglitch_voz_entreno) into the text-to-speech weights."""
+    d = torch.load(path, map_location=device)
+    scale = float(d["lora_config"]["alpha"]) / float(d["lora_config"]["rank"])
+    mods = dict(model.t3.tfmr.named_modules())
+    n = 0
+    with torch.no_grad():
+        for name, w in d["lora_weights"].items():
+            lin = mods.get(name)
+            if lin is None or not hasattr(lin, "weight"):
+                continue
+            upd = (w["lora_B"].to(device).float() @ w["lora_A"].to(device).float()) * scale
+            if upd.shape == lin.weight.shape:
+                lin.weight += upd.to(lin.weight.dtype)
+                n += 1
+    return n
+
+
 def main() -> int:
     spec = json.load(open(sys.argv[1], encoding="utf-8"))
     from chatterbox.mtl_tts import ChatterboxMultilingualTTS
@@ -22,6 +40,11 @@ def main() -> int:
     except RuntimeError:            # not enough VRAM: CPU is slower but works
         device = "cpu"
         model = ChatterboxMultilingualTTS.from_pretrained(device=device)
+    if spec.get("lora") and os.path.exists(spec["lora"]):
+        try:
+            print(f"voz: ajuste propio {merge_lora(model, spec['lora'], device)} capas", file=sys.stderr)
+        except Exception as e:                 # a broken adapter never stops the narration
+            print(f"voz: ajuste no cargado ({e})", file=sys.stderr)
     ref = spec.get("ref") if spec.get("ref") and os.path.exists(spec["ref"]) else None
     out = []
     for j in spec["jobs"]:
