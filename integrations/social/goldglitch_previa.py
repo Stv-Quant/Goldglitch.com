@@ -407,6 +407,16 @@ def _curve(points: list[int], color: str) -> str:
             f"<circle cx='{xs[-1]:.0f}' cy='{ys[-1]:.0f}' r='14' fill='{color}' data-a='pop' data-d='2.3'/></svg></div>")
 
 
+def _pick(seed: str, options: list[str]) -> str:
+    """Same match → same wording (re-renders match), different matches → different wording."""
+    import hashlib
+    return options[int(hashlib.md5(seed.encode()).hexdigest(), 16) % len(options)]
+
+
+def _goles(x: float) -> str:
+    return f"{_s(x, 1)} {'gol' if _s(x, 1) == '1' else 'goles'}"
+
+
 def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[str, float, str, str]]:
     """(html, seconds, fx, voice line) per chapter. safe=True (TikTok): no model percentages, no expected goals."""
     V = _V()
@@ -420,8 +430,16 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
     comp = d.get("competicion") or h["liga"]
     hora = f" · {d['hora']}" if d.get("hora") else ""
     hf, af = h["fila"], a["fila"]
+    k = norm(H + A)
+    fase = (d.get("fase") or "").lower()
+    instancia = ("la final" if "final" in fase and "semi" not in fase and "cuartos" not in fase and "quarter" not in fase
+                 else "la semifinal" if "semi" in fase else "los cuartos de final" if "cuartos" in fase or "quarter" in fase else "")
     # hook: the most striking contrast in the data
-    if a["fuera"]["pj"] >= 4 and a["fuera"]["v"] >= a["fuera"]["pj"] * .6:
+    if instancia:
+        hook = _pick(k + "h", [f"¡Ojo, parce, que esto es {instancia}! {H} contra {A}. ¿Quién da el primer golpe?",
+                               f"¡Ave María, qué partidazo! {instancia.capitalize()}: {H} contra {A}. ¿Quién se rompe primero?",
+                               f"{instancia.capitalize()} se juega hoy. {H} contra {A}. ¿Vos ya sabés quién llega mejor?"])
+    elif a["fuera"]["pj"] >= 4 and a["fuera"]["v"] >= a["fuera"]["pj"] * .6:
         hook = f"{A} ganó {a['fuera']['v']} de sus {a['fuera']['pj']} partidos fuera. ¿Puede con {H}?"
     elif h["casa"]["pj"] >= 4 and h["casa"]["d"] == 0:
         hook = f"{H} no pierde en casa en toda la temporada. ¿Lo rompe {A}?"
@@ -431,7 +449,9 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
     elif hf and af and abs(hf["pos"] - af["pos"]) >= 6:
         hook = f"El {min(hf['pos'], af['pos'])}º contra el {max(hf['pos'], af['pos'])}º. ¿Hay partido?"
     else:
-        hook = f"{H} contra {A}. Te lo explico en datos antes del pitazo."
+        hook = _pick(k + "h", [f"{H} contra {A}. Quedate, que te lo explico en datos antes del pitazo.",
+                               f"¡Ey! {H} contra {A}. ¿Vos ya viste lo que dicen los números?",
+                               f"{H} contra {A}. Pilas, que los datos dicen cosas que nadie te está contando."])
     big = lambda name: 104 if len(name) <= 10 else 84 if len(name) <= 15 else 66
     cover = (f"<div style='text-align:center;margin-top:30px'><div data-a='in' class='kick'>La previa completa · {V.esc(comp)}{hora}</div>"
              f"<div style='display:flex;justify-content:center;gap:40px;margin-top:70px'>"
@@ -476,11 +496,13 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
         f = e["forma"]
         chips = "".join(f"<div class='chip {r}' data-a='pop' data-d='{.3 + i * .08:.2f}'>{r}</div>" for i, r in enumerate(f))
         v, em, de = f.count("V"), f.count("E"), f.count("D")
-        mood = ("en racha" if v >= 6 else "en crisis" if de >= 6 or v == 0 else "sólido" if de <= 2 else "irregular")
+        mood = ("en racha" if v >= 6 else "en crisis" if de >= 6 or v == 0 else "de empate en empate" if em >= 5 and v <= 3
+                else "sólido" if v >= 4 and de <= 2 else "irregular")
         body = (f"<div class='lbl' data-a='in' data-d='.2'>Últimos {len(f)} partidos de liga</div>"
                 f"<div style='display:flex;gap:12px;flex-wrap:wrap;margin-top:16px'>{chips}</div>{_curve(e['curva'], c)}")
         say = (f"{e['nombre']} llega {mood}: {pl(v, 'victoria')}, {pl(em, 'empate')} y {pl(de, 'derrota')} "
-               f"en sus últimos {len(f)}.")
+               f"en sus últimos {len(f)}." + (" ¿Hoy se suelta?" if mood == "de empate en empate" else
+                                              " ¿Quién lo frena?" if mood == "en racha" else ""))
         out.append((P(f"0{n} · su momento", f"{e['nombre']}: {mood}", body, say), 6.5, "slide", say))
         n += 1
     # 04 factor campo
@@ -492,7 +514,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
             + _vsbar("Goles en contra por partido", round(hc["gc"], 2), round(af_["gc"], 2), ch, ca, 1.0)
             + f"<div class='note' data-a='in' data-d='1.4' style='--c:{ca}'><span class='big' style='font-size:64px;color:{ca}'>"
               f"{af_['v']}/{af_['pj']}</span> {V.esc(A)} ganó {af_['v']} de sus {af_['pj']} salidas</div>")
-    say = (f"En casa, {H} suma {hc['v']} victorias en {hc['pj']} partidos. Fuera, {A} ganó {af_['v']} de {af_['pj']}.")
+    say = (f"Mirá, ve: en casa, {H} suma {hc['v']} victorias en {hc['pj']} partidos. Y de visita, {A} ganó {af_['v']} de {af_['pj']}.")
     out.append((P(f"0{n} · casa vs fuera", "El factor campo", body, say), 7.0, "slide", say))
     n += 1
     # 05 goles
@@ -507,8 +529,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                  f"<div class='lbl'>{V.esc(H)}</div></div><div style='text-align:center'><div class='big' style='font-size:120px;color:{ca}' "
                  f"data-a='count' data-v='{xa}' data-dec='2' data-d='1.6'>0</div><div class='lbl'>{V.esc(A)}</div></div></div>"
                  f"<div class='lbl' style='margin-top:10px;text-align:center'>Ataque de cada uno × defensa del rival × casa o fuera</div></div>")
-        say = (f"{H} marca {_s(h['gf'], 1)} goles por partido y {A} {_s(a['gf'], 1)}. Por eso calculamos "
-               f"{_s(xh, 1)} goles esperados para {H} y {_s(xa, 1)} para {A}.")
+        say = (f"{H} marca {_goles(h['gf'])} por partido y {A} {_goles(a['gf'])}. Por eso nuestro cálculo de goles "
+               f"esperados queda así: {H}, {_s(xh, 1)}; {A}, {_s(xa, 1)}.")
     else:
         say = f"{H} marca {_s(h['gf'], 1)} goles por partido y recibe {_s(h['gc'], 1)}. {A} marca {_s(a['gf'], 1)} y recibe {_s(a['gc'], 1)}."
     out.append((P(f"0{n} · ataque y defensa", "Goles", body, say), 7.5, "slide", say))
@@ -521,7 +543,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 + _vsbar("Posesión (%)", round(sh["posesion"] or 0), round(sa["posesion"] or 0), ch, ca, .9, 0)
                 + _vsbar("Córners por partido", round(sh["corners"] or 0, 1), round(sa["corners"] or 0, 1), ch, ca, 1.2, 1))
         more = H if sh["a_puerta"] >= sa["a_puerta"] else A
-        say = f"{more} remata más al arco: {_s(max(sh['a_puerta'], sa['a_puerta']))} tiros a puerta por partido."
+        say = (_pick(k + "r", ["Pilas con este dato: ", "Ojo: ", "Ombe, mirá esto: "])
+               + f"{more} remata más al arco, {_s(max(sh['a_puerta'], sa['a_puerta']))} tiros a puerta por partido.")
         out.append((P(f"0{n} · peligro real", "Remates", body, say), 6.5, "slide", say))
         n += 1
     # 07 cara a cara
@@ -531,7 +554,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                        f"<span class='big' style='font-size:56px;color:{LIME};white-space:nowrap;flex:none'>{g['marcador']}</span><span>{V.esc(g['visita'])}</span></div>"
                        for i, g in enumerate(d["h2h"]))
         last = d["h2h"][0]
-        say = f"La última vez: {last['local']} {last['marcador'].replace('-', ' a ')} {last['visita']}."
+        say = (f"¿Y la última vez que se vieron? {last['local']} {last['marcador'].replace('-', ' a ')} {last['visita']}."
+               + (" Ninguno se dejó." if last['marcador'].split('-')[0] == last['marcador'].split('-')[-1] else ""))
         out.append((P(f"0{n} · historial", "Cara a cara", rows, say), 6.0, "slide", say))
         n += 1
     # 08 la clave
@@ -550,7 +574,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 f"<span class='lbl' style='font-size:40px;margin-bottom:22px'>goles</span></div>"
                 f"<div class='lbl'>{top['asist']} asistencias · {top['pj']} partidos</div></div></div>{rest}"
                 f"<div class='verdict' data-a='pop' data-d='1.6'>{e['ult5_gf']} goles en sus últimos 5 partidos</div>")
-        say = f"La clave de {e['nombre']}: {top['jugador']}, con {top['goles']} goles en la liga."
+        say = f"La clave de {e['nombre']}: {top['jugador']}, con {pl(top['goles'], 'gol').replace('gols', 'goles')} en la liga. ¡Qué nota!" \
+            if top["goles"] >= 8 else f"La clave de {e['nombre']}: {top['jugador']}, con {pl(top['goles'], 'gol').replace('gols', 'goles')} en la liga."
         out.append((P(f"0{n} · {e['nombre']}", "La clave", body, say), 6.5, "slide", say))
         n += 1
     # 09 el modelo (never on TikTok)
@@ -566,7 +591,7 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
                 + f"</div><div class='bar' style='height:36px;margin-top:26px'>{seg(ph, ch, 1.0)}{seg(pd, '#5d6863', 1.2)}{seg(pa, ca, 1.4)}</div></div>"
                 f"<div class='verdict' data-a='pop' data-d='1.9'>Analizamos, no recomendamos. ¿Cómo lo ves tú?</div>")
         say = (f"Nuestro modelo: de cada 100 partidos como este, {H} gana {ph}, hay {pd} empates y {A} gana {pa}. "
-               f"Analizamos, no recomendamos. ¿Cómo lo ves tú?")
+               f"Eso dicen los datos; la última palabra la tiene la cancha. ¿Y vos cómo lo ves? Contame en los comentarios.")
         out.append((P(f"0{n} · el modelo", "Lo que espera", body, say), 8.0, "punch", say))
     else:
         q = f"¿Quién se lo lleva: {H} o {A}? Te leo en comentarios."
