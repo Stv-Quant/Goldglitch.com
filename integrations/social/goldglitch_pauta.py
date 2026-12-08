@@ -190,6 +190,9 @@ def inputs(facts: dict | None, log=print) -> dict:
         data = {}
     facts = facts or {}
     up = [r for r in facts.get("upcoming") or [] if isinstance(r, dict)]
+    import goldglitch_foco as F
+    fo = F.foco(up)
+    up = F.ordenar(up, fo)                    # Champions days: its matches first, so they are always in the material
     try:
         import goldglitch_rachas as RA
         rachas = RA.compute(up)
@@ -214,6 +217,7 @@ def inputs(facts: dict | None, log=print) -> dict:
                 if r.get("kickoffAt") else ""} for r in up[:24]],
             "rachas_reales": [f"{x['equipo']}: {x['texto']} (hoy vs {x['rival']}, {x['league']})" for x in rachas[:12]],
             "rendimiento": performance(),
+            "foco_del_dia": fo["texto"],
             "libro_del_nicho": _niche()}
 
 
@@ -241,7 +245,10 @@ Cómo investigas:
    de vistas (qué hace que algo llegue a millones) y el resto, del nicho de fútbol y datos. Para cada
    historia elige la estructura, el tipo de gancho, la duración y las técnicas de animación que mejor la cuentan, y
    nombra la referencia (un video del libro) cuya FORMA se sigue. Nunca copies su contenido.
-5. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
+5. Si el material trae "foco_del_dia", mándalo él: los días de Champions League, la mayoría de historias (3 o 4 de 5) son
+   de la Champions y llevan "franja":"dia"; 1 o 2 son de la Liga BetPlay u otras ligas de la noche, con "franja":"noche".
+   Los demás días, "franja":"todo".
+6. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
    en el gancho); repítela con otra historia. Lo que "murieron" no se repite.
 
 FECHAS (obligatorio): cada historia es de HOY o de AYER, o es un partido/evento de hoy o mañana. Confirma en la web la
@@ -257,7 +264,7 @@ SCHEMA = """Responde con este JSON:
 "fuentes":["titular o URL real"],"debate":"la pregunta que divide a los hinchas (máx. 14 palabras)",
 "postura_a":"lo que dice un lado","postura_b":"lo que dice el otro","dato":"un dato real y concreto que aporta EGG",
 "fuente_dato":"rachas_reales | partidos_de_hoy | URL","partido_hoy":"Local vs Visitante (solo si está en partidos_de_hoy) o vacío",
-"fecha_del_hecho":"AAAA-MM-DD confirmada","tipo":"ya_paso | por_jugarse",
+"fecha_del_hecho":"AAAA-MM-DD confirmada","tipo":"ya_paso | por_jugarse","franja":"dia | noche | todo",
 "ganchos":["3 ganchos distintos de máx. 12 palabras, sin porcentaje ni muletillas"],
 "formatos":["2 de: reel, pregunta, meme, noticia, sabias_que, mito_dato"],"redes":["tiktok","instagram","facebook","youtube"],
 "mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10,
@@ -341,7 +348,7 @@ def _clean(h: dict, i: int) -> dict | None:
             "postura_a": str(h.get("postura_a") or "")[:200], "postura_b": str(h.get("postura_b") or "")[:200],
             "dato": str(h.get("dato") or "")[:240], "fuente_dato": str(h.get("fuente_dato") or "")[:200],
             "partido_hoy": partido[:80], "fecha_del_hecho": str(h.get("fecha_del_hecho"))[:10],
-            "tipo": str(h.get("tipo") or "")[:12], "ganchos": hooks, "formatos": fmts[:3],
+            "tipo": str(h.get("tipo") or "")[:12], "franja": str(h.get("franja") or "todo")[:6], "ganchos": hooks, "formatos": fmts[:3],
             "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza, "plan": _plan(h.get("plan"))}
 
 
@@ -452,7 +459,10 @@ def build(facts: dict | None, log=print, force: bool = False) -> dict:
         used[h["id"]] = int((cur.get("usos") or {}).get(h["id"], 0)) if old else 0
     ids = {h["id"] for h in hist}
     previas = [o for o in prev if o["id"] not in ids][-10:]    # pending pieces may still point at these
+    import goldglitch_foco as F
+    fo = F.foco(CTX["games"])
     out = {"day": today, "ts": time.time(), "fuente": raw.get("fuente"), "historias": hist, "previas": previas, "usos": used,
+           "foco": {"modo": fo["modo"], "fin": fo["fin"]},
            "aprendizaje": str(raw.get("aprendizaje") or "")[:400], "rendimiento": inp.get("rendimiento")}
     save(PAUTA, out)
     log(f"  pauta lista ({out['fuente']}): " + " · ".join(h["titular"][:60] for h in hist))
@@ -509,8 +519,9 @@ def mark_used(sid: str) -> None:
         save(PAUTA, p)
 
 
-def next_story(net: str, today: str | None = None, taken: list[str] | None = None) -> dict | None:
-    """The strongest story for this network that has been used the least today."""
+def next_story(net: str, today: str | None = None, taken: list[str] | None = None, hora: str | None = None) -> dict | None:
+    """The strongest story for this network that has been used the least today. On Champions days the slot's time
+    decides: Champions stories by day, the other leagues at night."""
     p = get(today)
     usos = dict(p.get("usos") or {})
     for s in taken or []:
@@ -518,7 +529,10 @@ def next_story(net: str, today: str | None = None, taken: list[str] | None = Non
     cands = [h for h in p.get("historias") or [] if net in (h.get("redes") or NETS)] or (p.get("historias") or [])
     if not cands:
         return None
-    return min(cands, key=lambda h: (usos.get(h["id"], 0), -h.get("fuerza", 5)))
+    import goldglitch_foco as F
+    fr = F.franja(hora, p.get("foco") or {}) if hora else ""
+    off = lambda h: int(bool(fr) and h.get("franja") in ("dia", "noche") and h["franja"] != fr)
+    return min(cands, key=lambda h: (off(h), usos.get(h["id"], 0), -h.get("fuerza", 5)))
 
 
 def brief() -> dict:

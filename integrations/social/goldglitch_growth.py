@@ -874,7 +874,7 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
         while need > 0 and t <= end:
             m = min(range(t, min(end, t + step) + 1, 5), key=lambda x: (any(abs(x - b) < gap for b in busy), abs(x - t)))
             if not any(abs(m - b) < gap for b in busy):
-                piece = _from_story(net, today, taken, k)
+                piece = _from_story(net, today, taken, k, f"{m // 60:02d}:{m % 60:02d}")
                 if not piece:
                     need = 0
                     break
@@ -888,7 +888,7 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
             if need <= 0:
                 break
             if not any(abs(m - b) < gap for b in busy):
-                piece = _from_story(net, today, taken, k)
+                piece = _from_story(net, today, taken, k, f"{m // 60:02d}:{m % 60:02d}")
                 if not piece:
                     need = 0
                     break
@@ -944,9 +944,9 @@ def rebalance(plan: list[dict], today: str) -> list[dict]:
     return sorted(out, key=lambda p: p.get("time", ""))
 
 
-def _from_story(net: str, today: str, taken: list[str], k: int) -> dict | None:
+def _from_story(net: str, today: str, taken: list[str], k: int, hora: str | None = None) -> dict | None:
     """A planned piece built from the least-used story of today's pauta (no story → no piece)."""
-    h = P.next_story(net, today, taken)
+    h = P.next_story(net, today, taken, hora)
     if not h:
         return None
     n = taken.count(h["id"])
