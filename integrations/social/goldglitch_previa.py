@@ -242,25 +242,61 @@ CREDITS: list[str] = []     # photo credits used in the scene being drawn (shown
 ALIAS: dict[str, str] = {}   # shown name → ESPN name, so redes_fotos/ files can use either spelling
 
 
-def foto(name: str) -> str | None:
+def foto(name: str, carpeta: str | None = None) -> str | None:
     """A photo the person placed in redes_fotos/ (player or team), as a data URI. If a .txt with the same name sits
     next to it (author and licence, e.g. "Foto: Jane Doe / CC BY-SA 4.0"), that credit is shown on the scene."""
-    if not name or not os.path.isdir(FOTOS):
+    carpeta = carpeta or FOTOS
+    if not name or not os.path.isdir(carpeta):
         return None
     slug = re.sub(r"\s+", "-", norm(name))
-    for fn in os.listdir(FOTOS):
+    for fn in os.listdir(carpeta):
         base, ext = os.path.splitext(fn)
         if ext.lower() in (".jpg", ".jpeg", ".png", ".webp") and re.sub(r"[\s_-]+", "-", norm(base).replace(" ", "-")) == slug:
-            cred = os.path.join(FOTOS, base + ".txt")
+            cred = os.path.join(carpeta, base + ".txt")
             if os.path.exists(cred):
                 with open(cred, encoding="utf-8", errors="ignore") as f:
                     c = " ".join(f.read().split())[:120]
                 if c and c not in CREDITS:
                     CREDITS.append(c)
-            with open(os.path.join(FOTOS, fn), "rb") as f:
+            with open(os.path.join(carpeta, fn), "rb") as f:
                 mime = "png" if ext.lower() == ".png" else "webp" if ext.lower() == ".webp" else "jpeg"
                 return f"data:image/{mime};base64," + base64.b64encode(f.read()).decode()
     return None
+
+
+def foto_del_equipo(equipo: str, jugador: str | None = None) -> str | None:
+    """Elige la variante del jugador que corresponde a este equipo."""
+    alias = ALIAS.get(norm(equipo), "")
+    def nombre_equipo(valor):
+        letras = unicodedata.normalize("NFKD", valor).encode("ascii", "ignore").decode().lower()
+        return " ".join(re.findall(r"[a-z0-9]+", letras))
+
+    nombres = {nombre_equipo(equipo), nombre_equipo(alias)} - {""}
+    traducciones = {"france": "francia", "brazil": "brasil", "spain": "espana",
+                    "germany": "alemania", "norway": "noruega", "belgium": "belgica",
+                    "sweden": "suecia", "egypt": "egipto", "united states": "estados unidos",
+                    "ivory coast": "costa de marfil", "los angeles football club": "lafc",
+                    "los angeles fc": "lafc", "inter miami": "inter miami cf",
+                    "fc barcelona": "barcelona", "bayern munchen": "bayern munich"}
+    nombres.update(traducciones[n] for n in tuple(nombres) if n in traducciones)
+    try:
+        with open(os.path.join(FOTOS, "catalogo.json"), encoding="utf-8") as f:
+            catalogo = json.load(f)
+    except FileNotFoundError:
+        catalogo = []
+    candidatos = [r for r in catalogo if nombre_equipo(r["equipo"]) in nombres]
+    def retrato(r):
+        ruta = os.path.join(FOTOS, r["archivo"])
+        return foto(os.path.splitext(os.path.basename(ruta))[0], os.path.dirname(ruta))
+    if jugador:
+        for r in candidatos:
+            if norm(r["jugador"]) == norm(jugador):
+                return retrato(r)
+        if not any(norm(r["jugador"]) == norm(jugador) for r in catalogo):
+            personal = foto(jugador)
+            if personal:
+                return personal
+    return foto(equipo) or foto(alias) or next((src for r in candidatos if (src := retrato(r))), None)
 
 
 def _V():
@@ -284,8 +320,7 @@ def _cutout(uri: str) -> bool:
 def circle(name: str, size: int, ring: str, person: str | None = None) -> str:
     """A player's photo if the person provided one, else the club's shirt (never a crest). A cut-out PNG (transparent
     background) pops out over the top of the circle, like the big preview accounts; a normal photo fills the circle."""
-    src = foto(person) if person else None
-    src = src or foto(name) or foto(ALIAS.get(norm(name), ""))
+    src = foto_del_equipo(name, person)
     c1, _c2 = _V().club_colors(name)
     bw = max(4, size // 28)
     disc = (f"background:radial-gradient(circle at 50% 35%,{c1}cc,{c1}55 70%,#0b0a08);border:{bw}px solid {ring};"

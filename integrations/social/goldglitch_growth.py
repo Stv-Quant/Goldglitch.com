@@ -433,14 +433,21 @@ class Committee:
         ("previa", "11:30", "reel", "La previa completa del partido más famoso que falta por jugarse hoy: la tabla, la forma, "
          "casa vs fuera, goles, remates, cara a cara, la clave de cada equipo y lo que calcula el modelo",
          "previa del día", "Comentá cómo lo ves", ("instagram", "facebook", "youtube", "tiktok")),
-        ("previa_fb2", "15:30", "reel", "Segunda previa completa del día solo para Facebook: otro partido grande (prioriza la "
-         "liga colombiana y los clásicos)", "previa del día", "Comentá cómo lo ves y compartilo con tu parche", ("facebook",)),
-        ("previa_fb3", "18:30", "reel", "Tercera previa completa del día para Facebook y YouTube: el partido de la noche",
-         "previa del día", "Comentá cómo lo ves y compartilo", ("facebook", "youtube")),
+        ("previa_fb2", "13:45", "reel", "Segunda previa completa del día: otro partido grande de hoy (prioriza la "
+         "liga colombiana y los clásicos)", "previa del día", "Comentá cómo lo ves y compartilo con tu parche",
+         ("facebook", "instagram")),
+        ("asi_fue", "17:45", "reel", "Así fue en datos: el partido grande que acaba de terminar (goles, quién dominó, el dato "
+         "curioso y lo que esperaba el modelo)", "así fue en datos", "Comentá si fue justo",
+         ("instagram", "facebook", "youtube", "tiktok")),
+        ("previa_fb3", "18:30", "reel", "Tercera previa completa del día: el partido de la noche",
+         "previa del día", "Comentá cómo lo ves y compartilo", ("facebook", "youtube", "instagram")),
+        ("asi_fue_noche", "23:15", "reel", "Así fue en datos del partido de la noche (liga colombiana primero)",
+         "así fue en datos", "Comentá si fue justo", ("instagram", "facebook")),
         ("noche", "22:00", "resultados", "Cómo le fue al modelo con los picks de hoy: aciertos y fallos",
          "resultados", "Historial público en el enlace del perfil", ("instagram", "facebook")),
     )
-    MUST_GO = {"manana": "13:00", "noche": "23:30", "previa": "20:00", "previa_fb2": "21:00", "previa_fb3": "22:00"}      # if the PC was off, these still go (until that hour)
+    MUST_GO = {"manana": "13:00", "noche": "23:30", "previa": "20:00", "previa_fb2": "21:00", "previa_fb3": "22:00",
+               "asi_fue": "21:30", "asi_fue_noche": "23:55"}      # if the PC was off, these still go (until that hour)
 
     def mandatory(self, ok: list[dict], earliest: str) -> list[dict]:
         """Every day: morning picks (Instagram, TikTok) and night results (Instagram, Facebook)."""
