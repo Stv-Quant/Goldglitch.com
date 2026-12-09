@@ -33,6 +33,9 @@ def sh(cmd):
 
 try:
     sh(f"{sys.executable} -m pip install -q chatterbox-tts==__CB_VERSION__ librosa pandas matplotlib")
+    # chatterbox pins torch 2.6; Kaggle's torchvision is built for a newer torch and breaks `transformers` on import.
+    # Nothing here needs torchvision, so it goes.
+    sh(f"{sys.executable} -m pip uninstall -y -q torchvision")
     sh("git clone -q https://github.com/Ahmed-Ezzat20/chatterbox-finetuning-multilingual.git /kaggle/temp/ft "
        "&& cd /kaggle/temp/ft && git checkout -q __FT_COMMIT__")
     zp = glob.glob("/kaggle/input/**/voz.zip", recursive=True)
