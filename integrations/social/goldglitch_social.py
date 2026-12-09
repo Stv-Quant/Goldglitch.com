@@ -400,6 +400,11 @@ def previa_match(facts: dict, now: datetime, shown: set[str] | None = None) -> t
     up = [r for r in facts.get("upcoming") or [] if isinstance(r, dict) and r.get("sport", "football") == "football"
           and r.get("kickoffAt") and float(r["kickoffAt"]) / 1000 > now.timestamp() + 45 * 60
           and float(r["kickoffAt"]) / 1000 < now.timestamp() + 20 * 3600 and match_key(r) not in (shown or set())]
+    # the previa goes out on match day: last night's slot must not use up today's big match (Arsenal–Real Madrid was
+    # previewed the evening before, and the 11:30 previa of match day got a Championship game)
+    today = [r for r in up if datetime.fromtimestamp(float(r["kickoffAt"]) / 1000, now.tzinfo).date() == now.date()]
+    up = today or ([r for r in up if datetime.fromtimestamp(float(r["kickoffAt"]) / 1000, now.tzinfo).hour < 12]
+                   if now.hour >= 20 else [])
     fame = lambda r: sum(f in (r["home"] + " " + r["away"]).lower() for f in V.FAMOUS)
     import goldglitch_foco as F
     fo = F.foco(facts.get("upcoming") or [], now)
@@ -443,6 +448,34 @@ def _build_previa(post: dict, facts: dict, now: datetime, tag: str, shown: set[s
             "shown_rows": [{k: r.get(k) for k in ("matchId", "league", "home", "away", "label", "p", "kickoffAt")}]}
 
 
+def _build_asifue(post: dict, facts: dict, now: datetime, tag: str, shown: set[str] | None = None) -> dict:
+    """ASÍ FUE EN DATOS: the big match that just ended, with the previa look (goals, dominance, the curious fact,
+    what the model expected). Straight from ESPN's match data: nothing to invent."""
+    import goldglitch_asifue as AF
+    d = AF.pick(facts, now, shown)
+    if not d:
+        raise SkipPiece("ningún partido grande terminó en las últimas horas (o ya se contó)")
+    log(f"  Así fue en datos: {d['home']} {d['hs']}-{d['as']} {d['away']} ({d['liga']})")
+    V.set_safe(False)
+    V.set_look("previa")
+    video = V.reel_video(AF.scenes(d), f"{tag}_asifue")
+    nets = post.get("redes") or ["instagram", "facebook", "tiktok", "youtube"]
+    video_tt = None
+    if "tiktok" in nets and TIKTOK_SAFE:
+        V.set_safe(True)
+        V.set_look("previa")
+        video_tt = V.reel_video(AF.scenes(d, safe=True), f"{tag}_asifue_tt")
+        V.set_safe(False)
+    text = AF.caption(d)
+    w = lambda s: re.sub(r"\W", "", s)
+    tags = ["AsiFueEGG", w(d["home"]) + w(d["away"]), w(d["home"]), w(d["away"]), w(d["liga"]), "DatosDeFutbol", "EstadisticasFutbol"]
+    tx = {"ig": text, "fb": text, "yt": text, "tiktok": AF.caption(d, safe=True),
+          "yt_title": f"{d['home']} {d['hs']}-{d['as']} {d['away']}: así fue en datos", "cover_title": f"{d['home']} {d['hs']}-{d['as']} {d['away']}",
+          "reel_hook": f"{d['home']} {d['hs']}-{d['as']} {d['away']}", "hashtags": [t for t in tags if t]}
+    return {"feed": [], "story": None, "video": video, "video_tiktok": video_tt, "reel": True, "texts": tx,
+            "shown": [f"asifue:{d['id']}"], "shown_rows": []}
+
+
 def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: set[str] | None = None,
            st: dict | None = None) -> dict:
     """Texts + images + video for one planned post. Returns {feed:[jpg], story:None, video:mp4, reel:bool, texts}.
@@ -461,6 +494,13 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         stale = P.freshness_problem(hist, now)
         if stale:
             raise SkipPiece(f"historia vencida: {stale}")
+    try:
+        import goldglitch_asifue as AF
+        AF.remember(facts)                 # the model's pre-match numbers, for the "así fue" after the match
+    except Exception:
+        pass
+    if t == "reel" and (str(post.get("obligatorio") or "").startswith("asi_fue") or str(post.get("topic") or "").lower().startswith("así fue")):
+        return _build_asifue(post, facts, now, tag, shown)
     if t == "reel" and (post.get("obligatorio") == "previa" or str(post.get("topic") or "").lower().startswith("previa")):
         return _build_previa(post, facts, now, tag, shown)
     V.set_style(G.art_for(now.strftime("%Y-%m-%d")))       # Martina's art direction for today
