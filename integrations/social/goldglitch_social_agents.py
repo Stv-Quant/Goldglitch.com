@@ -157,6 +157,15 @@ SAFE_RULE = (" REGLA TIKTOK (su política prohíbe promover apuestas): habla com
              "'probabilidad', 'el modelo dice', '¿se cumple o no?'. Nada que invite a apostar.")
 
 
+def _metodo(palanca: str | None) -> str:
+    """The EGG method's lever for this piece (goldglitch_metodo); empty if the module is missing."""
+    try:
+        import goldglitch_metodo as M
+        return M.instruccion(palanca)
+    except Exception:
+        return ""
+
+
 def red_destino(post: dict) -> str:
     """Pieces made for one network get that network's voice; the two daily pieces (picks and results) go everywhere."""
     return _red_destino(post) + (SAFE_RULE if "tiktok" in (post.get("redes") or ["tiktok"]) else "")
@@ -254,6 +263,7 @@ reglas. Conceptos ya usados (no repitas ni te parezcas): {json.dumps(recent, ens
 Tipo: {post['type']} — {POST_TYPES[post['type']]}
 Ángulo: {post.get('angle')}  Tema: {post.get('topic') or '—'}
 Gancho pedido por el comité de crecimiento: {post.get('hook') or '—'}
+{_metodo(post.get('palanca'))}
 Llamado a la acción pedido por el comité: {post.get('cta') or 'registrarse gratis (sin pagar nada) para recibir alertas y ver las estadísticas a detalle'}
 Red de destino: {red_destino(post)}
 Dato ancla (pick de 85%+ de hoy): {json.dumps(data.get('pick_ancla'), ensure_ascii=False) if data.get('pick_ancla') else 'no hay'}

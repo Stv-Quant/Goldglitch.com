@@ -391,6 +391,11 @@ def build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: s
           st: dict | None = None) -> dict:
     piece = _build(post, facts, ag, now, tag, shown, st)
     piece["story"] = story_of(post, piece, tag)
+    try:                                  # the method: log the piece with its lever so its metrics can teach the bandit
+        import goldglitch_metodo as M
+        M.registrar(post, piece.get("texts") or {}, (piece.get("texts") or {}).get("palanca"), now)
+    except Exception as e:
+        log(f"  método: no se pudo registrar ({e})")
     return piece
 
 
@@ -666,7 +671,18 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
                                    "datos_extra_del_partido": max(0, int(anchor.get("more") or 0) - 1)}
         else:
             data["pick_ancla"]["mercado"] = anchor["label"]
+    try:                                  # the method: which lever this piece is built on (measured afterwards)
+        import goldglitch_metodo as M
+        _txt = " ".join(str(x or "") for x in (post.get("angle"), post.get("topic"), post.get("hook"), (hist or {}).get("titular"),
+                                              (hist or {}).get("debate"), (hist or {}).get("dato"),
+                                              json.dumps(data.get("pick_ancla") or {}, ensure_ascii=False)))
+        post = {**post, "palanca": M.elegir_para(post, _txt, t, (hist or {}).get("palanca"))}
+        log(f"  método: palanca '{post['palanca']}'")
+    except Exception as e:
+        log(f"  método: sin palanca ({e})")
     tx = ag.write(post, data)
+    if post.get("palanca"):
+        tx["palanca"] = post["palanca"]
     if t not in ("picks_dia", "resultados", "nba"):     # picks/results come from our own feed with real dates
         published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
             + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
