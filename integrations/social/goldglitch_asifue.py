@@ -147,6 +147,64 @@ def pick(facts: dict, now: datetime, shown: set[str] | None = None) -> dict | No
     return None
 
 
+FEM = {"juventus", "roma", "lazio", "fiorentina", "atalanta", "real sociedad", "sampdoria", "salernitana", "cremonese",
+       "equidad", "union berlin", "real union"}
+SIN = {"millonarios", "boca juniors", "river plate", "independiente medellin", "independiente santa fe", "aguilas doradas",
+       "jaguares", "tigres", "pumas", "rayados", "chivas", "xolos", "bayern munich", "manchester city", "manchester united"}
+
+
+def el(team: str, prep: str = "") -> str:
+    """'el Arsenal' / 'al Arsenal' / 'la Juventus' / 'a la Roma' / 'Millonarios': how people say a club's name."""
+    n = PV.norm(team)
+    if n in SIN or any(n.startswith(x) for x in ("seleccion",)):
+        return f"{prep + ' ' if prep else ''}{team}"
+    if n in FEM:
+        return f"{prep + ' ' if prep else ''}la {team}"
+    short = {"real madrid": "Madrid", "atletico madrid": "Atlético", "fc barcelona": "Barça", "barcelona": "Barça",
+             "paris saint germain": "PSG", "internazionale": "Inter", "borussia dortmund": "Dortmund"}.get(n, team)
+    return ("al " if prep == "a" else f"{prep} el " if prep else "el ") + short
+
+
+def cap(x: str) -> str:
+    return x[:1].upper() + x[1:]
+
+
+def _mins(g: dict) -> int:
+    try:
+        return int(str(g["min"]).split("+")[0])
+    except ValueError:
+        return 99
+
+
+def charla_goles(d: dict) -> str:
+    """The goals told as a story, not a list: early goal, braces, a goal-fest first half, a late winner."""
+    gs, H, A = d["goles"], d["home"], d["away"]
+    team = lambda g: H if g["lado"] == "home" else A
+    who = {}
+    for g in gs:
+        who[g["quien"]] = who.get(g["quien"], 0) + 1
+    parts = []
+    f = gs[0]
+    if _mins(f) <= 5:
+        parts.append(f"Arrancó a mil: al minuto {f['min']} ya había gol, de {f['quien']}.")
+    else:
+        parts.append(f"El primero llegó al minuto {f['min']}, de {f['quien']}, para {el(team(f))}.")
+    if len(gs) > 1 and _mins(gs[1]) - _mins(f) <= 4:
+        parts.append(f"Y casi sin respirar, {gs[1]['quien']} metió el segundo.")
+    dob = [n for n, c in who.items() if c >= 2]
+    if dob:
+        parts.append(f"{dob[0].split()[-1]} se fue con {'triplete' if who[dob[0]] >= 3 else 'doblete'}.")
+    first_half = [g for g in gs if _mins(g) <= 45]
+    if len(gs) >= 4 and len(first_half) == len(gs):
+        parts.append(f"¿Y sabés qué es lo más loco? Los {len(gs)} goles fueron en el primer tiempo.")
+    last = gs[-1]
+    if len(gs) > 1 and ("+" in str(last["min"]) or _mins(last) >= 85):
+        parts.append(f"Y el último, {last['quien']}, en el {'descuento' if '+' in str(last['min']) else 'cierre'}: {last['min']}.")
+    if d["rojas"]:
+        parts.append(f"Ojo, que hubo {'un expulsado' if len(d['rojas']) == 1 else str(len(d['rojas'])) + ' expulsados'}.")
+    return " ".join(parts[:4])
+
+
 def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
     V = PV._V()
     H, A, hs, as_ = d["home"], d["away"], d["hs"], d["as"]
@@ -160,13 +218,18 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
     lose = A if win == H else H if win == A else None
     out = []
     marc = f"{max(hs, as_)} a {min(hs, as_)}"
+    goals = hs + as_
+    donde = " y de visitante" if win == A else ""
     if win:
-        hook = PV._pick(k + "af", [f"¡Se acabó! {win} le ganó {marc} a {lose}. Mirá cómo fue, en datos.",
-                                   f"{win} {marc} {lose}. ¿Fue justo? Los números te lo dicen.",
-                                   f"¡Qué partido! {win} se lo llevó {marc}. Vamos con los datos."])
+        hook = PV._pick(k + "af", [
+            f"¡Qué partidazo, parce! {el(win)} le ganó {marc} {el(lose, 'a')}{donde}. Vení te cuento cómo fue, que esto tuvo de todo.",
+            f"¿Viste lo {'del ' + el(win)[3:] if el(win).startswith('el ') else 'de ' + el(win)}? {marc} {'y de visitante' if win == A else 'en casa'}. Te lo cuento con datos, que hay cosas que nadie dijo.",
+        ]) if goals >= 4 else PV._pick(k + "af", [
+            f"{el(win)} le ganó {marc} {el(lose, 'a')}{donde}. Pero ojo, que el marcador no cuenta toda la historia.",
+            f"Se acabó: {el(win)} {marc} {el(lose)}. Vamos a ver si fue justo, con los números en la mano."])
     else:
-        hook = PV._pick(k + "af", [f"{H} y {A} empataron {hs} a {as_}. ¿Quién mereció más? Mirá los datos.",
-                                   f"Empate {hs} a {as_} entre {H} y {A}. Pero los números cuentan otra historia."])
+        hook = PV._pick(k + "af", [f"{el(H)} y {el(A)} empataron {hs} a {as_}. ¿Quién mereció más? Mirá, que los números dicen algo.",
+                                   f"Empate {hs} a {as_} entre {el(H)} y {el(A)}. Pero quedate, que hay un dato que cambia todo."])
     x0 = [p for p in (d.get("x12") or []) if p is not None]
     real0 = (round(float(x0[0] if hs > as_ else x0[2] if as_ > hs else x0[1]) * 100) if len(x0) == 3 else None)
     upset = real0 is not None and real0 <= 15
@@ -190,16 +253,25 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
             for i, g in enumerate(d["goles"][:6]))
         first = d["goles"][0]
         last = d["goles"][-1]
-        say = (f"El primero llegó al minuto {first['min']}, de {first['quien']}."
-               + (f" Y el último, al {last['min']}, de {last['quien']}." if len(d["goles"]) > 1 else "")
-               + (f" Ojo: hubo {len(d['rojas'])} expulsado{'s' if len(d['rojas']) > 1 else ''}." if d["rojas"] else ""))
+        say = charla_goles(d)
         out.append((P("01 · los goles", "Minuto a minuto", rows, say), 5.5, "slide", say))
     # who dominated
     body = (PV._vsbar("Posesión %", sh["pos"], sa["pos"], ch, ca, .2, 0) + PV._vsbar("Remates", sh["tiros"], sa["tiros"], ch, ca, .5, 0)
             + PV._vsbar("Al arco", sh["arco"], sa["arco"], ch, ca, .8, 0) + PV._vsbar("Córners", sh["corners"], sa["corners"], ch, ca, 1.1, 0))
     more = H if sh["pos"] >= sa["pos"] else A
-    say = (f"{more} tuvo la pelota el {round(max(sh['pos'], sa['pos']))} por ciento. "
-           f"Remates: {int(sh['tiros'])} contra {int(sa['tiros'])}, y al arco, {int(sh['arco'])} contra {int(sa['arco'])}.")
+    pos = round(max(sh["pos"], sa["pos"]))
+    pelota = ("La pelota fue mitad y mitad, prácticamente cincuenta y cincuenta." if pos <= 53 else
+              f"{el(more)} tuvo la pelota: el {pos} por ciento del partido.")
+    tm, tl = (H, A) if sh["tiros"] >= sa["tiros"] else (A, H)
+    st_m, st_l = (sh, sa) if tm == H else (sa, sh)
+    g_m, g_l = (hs, as_) if tm == H else (as_, hs)
+    if st_m["tiros"] > st_l["tiros"] and g_m < g_l:
+        tiros = (f"Ahora, mirá esto: {el(tm)} remató más, {int(st_m['tiros'])} contra {int(st_l['tiros'])}, pero solo "
+                 f"{int(st_m['arco'])} fueron al arco. {el(tl)}, con {int(st_l['arco'])} al arco, hizo {g_l}. Eso se llama puntería.")
+    else:
+        tiros = f"Y en remates, {int(sh['tiros'])} contra {int(sa['tiros'])}; al arco, {int(sh['arco'])} contra {int(sa['arco'])}."
+    say = f"{pelota} {tiros}"
+    told_shots = "puntería" in tiros
     out.append((P("02 · el dominio", "Quién mandó", body, say), 7.0, "slide", say))
     # the curious fact
     fact = None
@@ -208,10 +280,10 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
         if ws["pos"] < 45:
             fact = (f"{win} ganó con solo el {round(ws['pos'])} % de la pelota.",
                     f"¿Sabés qué es lo más loco? {win} ganó teniendo apenas el {round(ws['pos'])} por ciento de la pelota.")
-        elif ls["tiros"] > ws["tiros"] * 1.5:
+        elif ls["tiros"] > ws["tiros"] * 1.5 and not told_shots:
             fact = (f"{lose} remató {int(ls['tiros'])} veces y perdió.",
                     f"Lo increíble: {lose} remató {int(ls['tiros'])} veces, muchas más que {win}, y aun así perdió.")
-        elif ws["arco"] and max(hs, as_) / max(ws["arco"], 1) >= .6:
+        elif ws["arco"] and max(hs, as_) / max(ws["arco"], 1) >= .6 and not told_shots:
             fact = (f"{win}: {max(hs, as_)} goles con {int(ws['arco'])} tiros al arco.",
                     f"Puntería pura: {win} hizo {max(hs, as_)} goles con solo {int(ws['arco'])} tiros al arco.")
     else:
@@ -219,6 +291,11 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
             mas = H if sh["tiros"] > sa["tiros"] else A
             fact = (f"{mas} remató {int(max(sh['tiros'], sa['tiros']))} veces y no pudo ganar.",
                     f"Ojo con esto: {mas} remató {int(max(sh['tiros'], sa['tiros']))} veces y aun así no pudo ganar.")
+    if not fact and abs(sh["faltas"] - sa["faltas"]) >= 8:
+        mf, lf = (H, A) if sh["faltas"] > sa["faltas"] else (A, H)
+        nf, nl = int(max(sh["faltas"], sa["faltas"])), int(min(sh["faltas"], sa["faltas"]))
+        fact = (f"{mf}: {nf} faltas. {lf}: {nl}.",
+                f"Y un detalle que dice mucho: {el(mf)} hizo {nf} faltas; {el(lf)}, apenas {nl}. Uno corría detrás de la pelota, el otro la tenía clara.")
     if not fact:
         at = sh if sh["atajadas"] >= sa["atajadas"] else sa
         quien = H if at is sh else A
@@ -234,10 +311,14 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
         ph, pd, pa = [round(float(p) * 100) for p in x]
         real = ph if hs > as_ else pa if as_ > hs else pd
         what = f"que ganara {win}" if win else "el empate"
+        fav = H if ph >= pa else A
         if real <= 15:
-            say = f"Y antes del partido, nuestro modelo le daba a esto {real} de cada 100. Casi nunca pasa. Hoy pasó."
+            say = f"Y te confieso algo: antes del partido, nuestro modelo le daba a esto {real} de cada 100. Casi nunca pasa. Hoy pasó."
         elif real >= 55:
-            say = f"Antes del partido, nuestro modelo veía {what}: {real} de cada 100. Esta vez, los números acertaron."
+            say = f"¿Y el modelo? Lo veía venir: le daba a {what} {real} de cada 100. Esta vez, los números acertaron."
+        elif win and win != fav:
+            say = (f"Y te confieso algo: nuestro modelo veía más {el(fav, 'a')}, {max(ph, pa)} de cada 100. {el(win)} tenía "
+                   f"{real}. O sea, más o menos una de cada {round(100 / max(real, 1))}… y le salió.")
         else:
             say = f"Antes del partido, nuestro modelo le daba a {what} {real} de cada 100. Partido abierto, como se vio."
         body = (f"<div class='card' data-a='in' data-d='.2' style='border-color:{PV.GOLD}'><div class='kick'>Antes del partido, de cada 100</div>"
@@ -247,8 +328,13 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
                           for i, (v, c, lab) in enumerate(((ph, ch, H), (pd, '#9aa69e', 'Empate'), (pa, ca, A))))
                 + f"</div></div><div class='verdict' data-a='pop' data-d='1.5'>Pasó lo que tenía {real} de cada 100</div>")
         out.append((P("04 · el modelo", "Lo que esperábamos", body, say), 6.5, "punch", say))
-    q = PV._pick(k + "q", ["¿Y vos qué decís: fue justo el resultado? Contame.", "¿Quién fue la figura para vos? Te leo abajo.",
-                           "¿Lo viste? Contame qué te pareció en los comentarios."])
+    q = PV._pick(k + "q", ["¿Y vos qué decís: fue justo o alguien regaló el partido? Contame abajo.",
+                           "¿Quién fue la figura para vos? Te leo en los comentarios.",
+                           "¿Lo viste? Contame qué te pareció, que yo leo todo."])
+    import re as _re
+    fix = lambda t: _re.sub(r"(^|[.!?]\s+|¿|¡)([a-záéíóúñ])", lambda m: m.group(1) + m.group(2).upper(), t)
+    out = [(h, sec, fx, fix(v)) for h, sec, fx, v in out]
+    q = fix(q)
     out.append((P("tu turno", "¿Y tú?", f"<div class='verdict' data-a='pop' data-d='.3' style='font-size:60px;padding:60px'>{V.esc(q)}</div>", q),
                 4.0, "punch", q))
     return out
