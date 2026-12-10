@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.request
 from datetime import datetime, timedelta
@@ -163,6 +164,26 @@ def el(team: str, prep: str = "") -> str:
     short = {"real madrid": "Madrid", "atletico madrid": "Atlético", "fc barcelona": "Barça", "barcelona": "Barça",
              "paris saint germain": "PSG", "internazionale": "Inter", "borussia dortmund": "Dortmund"}.get(n, team)
     return ("al " if prep == "a" else f"{prep} el " if prep else "el ") + short
+
+
+_U = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece",
+      "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós",
+      "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"]
+_D = {3: "treinta", 4: "cuarenta", 5: "cincuenta", 6: "sesenta", 7: "setenta", 8: "ochenta", 9: "noventa"}
+
+
+def palabras(n: int) -> str:
+    """4 → 'cuatro', 49 → 'cuarenta y nueve': the voice reads '4 a 2' as 'cuarenta y dos' otherwise."""
+    if n < 30:
+        return _U[n]
+    if n < 100:
+        return _D[n // 10] + ("" if n % 10 == 0 else " y " + _U[n % 10])
+    return "cien" if n == 100 else str(n)
+
+
+def hablar(t: str) -> str:
+    t = re.sub(r"(\d+)\+(\d+)", lambda m: f"{m.group(1)} más {m.group(2)}", t)
+    return re.sub(r"(?<![\d,.])(\d{1,3})(?!\d|[.,]\d)", lambda m: palabras(int(m.group(1))), t)
 
 
 def cap(x: str) -> str:
@@ -333,7 +354,7 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
                            "¿Lo viste? Contame qué te pareció, que yo leo todo."])
     import re as _re
     fix = lambda t: _re.sub(r"(^|[.!?]\s+|¿|¡)([a-záéíóúñ])", lambda m: m.group(1) + m.group(2).upper(), t)
-    out = [(h, sec, fx, fix(v)) for h, sec, fx, v in out]
+    out = [(h, sec, fx, fix(hablar(v))) for h, sec, fx, v in out]
     q = fix(q)
     out.append((P("tu turno", "¿Y tú?", f"<div class='verdict' data-a='pop' data-d='.3' style='font-size:60px;padding:60px'>{V.esc(q)}</div>", q),
                 4.0, "punch", q))
