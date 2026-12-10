@@ -6,7 +6,8 @@ curva de puntos), el factor campo (en casa vs fuera), goles, remates y posesión
 local (data/sqpc.db, tablas de ESPN): nada se inventa; si no hay datos suficientes de los dos equipos, no hay previa.
 
 Fotos de jugadores: solo si tú las pones (con permiso de uso) en redes_fotos/, con el nombre del jugador o del equipo
-(p. ej. redes_fotos/nico-williams.jpg, redes_fotos/athletic.png). Sin foto se dibuja la camiseta del club (sin escudo).
+(p. ej. redes_fotos/nico-williams.jpg, redes_fotos/athletic.png). Sin foto va el escudo del club (redes_escudos/, que
+puso el dueño); sin escudo, la camiseta.
 El sistema no descarga fotos de jugadores de internet.
 """
 from __future__ import annotations
@@ -317,10 +318,62 @@ def _cutout(uri: str) -> bool:
         return False
 
 
-def circle(name: str, size: int, ring: str, person: str | None = None) -> str:
-    """A player's photo if the person provided one, else the club's shirt (never a crest). A cut-out PNG (transparent
-    background) pops out over the top of the circle, like the big preview accounts; a normal photo fills the circle."""
+ESCUDOS = os.path.join(HERE, "redes_escudos")
+_ESC: dict[str, str] | None = None
+
+
+def escudo(name: str) -> str | None:
+    """The club's crest from redes_escudos/ (inventario_equipos.csv: equipo → escudo), as a data URI. The owner put
+    the crests there to be used in the videos."""
+    global _ESC
+    if not name:
+        return None
+    if _ESC is None:
+        _ESC = {}
+        try:
+            import csv
+            with open(os.path.join(ESCUDOS, "inventario_equipos.csv"), encoding="utf-8-sig") as f:
+                for r in csv.DictReader(f):
+                    if r.get("escudo"):
+                        _ESC.setdefault(norm(r["equipo"]), r["escudo"])
+        except OSError:
+            pass
+    keys = [norm(name), norm(ALIAS.get(norm(name), ""))]
+    path = next((_ESC[k] for k in keys if k and k in _ESC), None)
+    if not path:
+        n = keys[0]
+        cands = [(len(k), v) for k, v in _ESC.items() if n and (n in k or k in n) and min(len(n), len(k)) >= 4]
+        path = min(cands)[1] if cands else None
+    if not path:
+        return None
+    full = os.path.join(HERE, path.replace("/", os.sep))
+    if not os.path.exists(full):
+        return None
+    mime = "image/svg+xml" if full.lower().endswith(".svg") else "image/png"
+    with open(full, "rb") as f:
+        return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+
+
+def crest_disc(name: str, size: int, ring: str) -> str | None:
+    src = escudo(name)
+    if not src:
+        return None
+    bw = max(4, size // 28)
+    return (f"<div style='width:{size}px;height:{size}px;border-radius:50%;border:{bw}px solid {ring};box-shadow:0 0 40px {ring}55;"
+            f"background:radial-gradient(circle at 50% 35%,#ffffff,#e9ecef 70%,#c9ced3);display:flex;align-items:center;"
+            f"justify-content:center'><img src='{src}' style='width:68%;height:68%;object-fit:contain;"
+            f"filter:drop-shadow(0 {max(2, size // 60)}px {max(3, size // 30)}px #0006)'></div>")
+
+
+def circle(name: str, size: int, ring: str, person: str | None = None, crest_first: bool = False) -> str:
+    """A player's photo if the person provided one, else the club's crest (redes_escudos/), else its shirt. A cut-out
+    PNG (transparent background) pops out over the top of the circle, like the big preview accounts; a normal photo
+    fills the circle. Small header badges go crest-first: a crest reads at 100 px, a face does not."""
+    if crest_first and (cd := crest_disc(name, size, ring)):
+        return cd
     src = foto_del_equipo(name, person)
+    if not src and (cd := crest_disc(name, size, ring)):
+        return cd
     c1, _c2 = _V().club_colors(name)
     bw = max(4, size // 28)
     disc = (f"background:radial-gradient(circle at 50% 35%,{c1}cc,{c1}55 70%,#0b0a08);border:{bw}px solid {ring};"
@@ -425,8 +478,8 @@ def page(home: str, away: str, kicker: str, title: str, body: str, caption: str,
     V = _V()
     used = list(CREDITS)
     CREDITS.clear()
-    hdr = (f"<div class='hdr'><div class='t'>{circle(home, 112, V.club_colors(home)[0])}<span>{V.esc(home)[:16]}</span></div>"
-           f"<div class='logo'>EGG</div><div class='t'><span>{V.esc(away)[:16]}</span>{circle(away, 112, V.club_colors(away)[0])}</div></div>")
+    hdr = (f"<div class='hdr'><div class='t'>{circle(home, 112, V.club_colors(home)[0], crest_first=True)}<span>{V.esc(home)[:16]}</span></div>"
+           f"<div class='logo'>EGG</div><div class='t'><span>{V.esc(away)[:16]}</span>{circle(away, 112, V.club_colors(away)[0], crest_first=True)}</div></div>")
     head = (f"<div data-a='in' class='kick'>{V.esc(kicker)}</div><div data-a='in' data-d='.1' class='h1'>{V.esc(title)}</div>"
             f"<div data-a='grow' data-w='56' data-d='.25' class='rule' style='width:0'></div>") if title else ""
     foot = ("<span>@easygoldglitch</span><span>datos de fútbol</span>" if safe
