@@ -233,7 +233,9 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
     ch, ca = V.club_colors(H)[0], V.club_colors(A)[0]
     if abs(int(ch[1:3], 16) - int(ca[1:3], 16)) < 30 and abs(int(ch[3:5], 16) - int(ca[3:5], 16)) < 30:
         ca = "#6fa8ff"
-    P = lambda *x: PV.page(H, A, *x, safe=safe)
+    import re as _re
+    fix = lambda t: _re.sub(r"(^|[.!?]\s+|¿|¡)([a-záéíóúñ])", lambda m: m.group(1) + m.group(2).upper(), t)
+    P = lambda kick, title, body, cap_: PV.page(H, A, kick, title, body, fix(cap_), safe=safe)
     k = PV.norm(H + A)
     win = H if hs > as_ else A if as_ > hs else None
     lose = A if win == H else H if win == A else None
@@ -352,8 +354,6 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
     q = PV._pick(k + "q", ["¿Y vos qué decís: fue justo o alguien regaló el partido? Contame abajo.",
                            "¿Quién fue la figura para vos? Te leo en los comentarios.",
                            "¿Lo viste? Contame qué te pareció, que yo leo todo."])
-    import re as _re
-    fix = lambda t: _re.sub(r"(^|[.!?]\s+|¿|¡)([a-záéíóúñ])", lambda m: m.group(1) + m.group(2).upper(), t)
     out = [(h, sec, fx, fix(hablar(v))) for h, sec, fx, v in out]
     q = fix(q)
     out.append((P("tu turno", "¿Y tú?", f"<div class='verdict' data-a='pop' data-d='.3' style='font-size:60px;padding:60px'>{V.esc(q)}</div>", q),
