@@ -255,6 +255,12 @@ Cómo investigas:
    resultado en la web.
 7. Aprende de "rendimiento": lo que "despegaron" tiene una estructura (tema del día + pregunta al público, sin porcentaje
    en el gancho); repítela con otra historia. Lo que "murieron" no se repite.
+8. EL MÉTODO EGG: cada historia se cuenta con UNA palanca (pon su nombre en "palanca"): "estrella" (nombre famoso +
+   hecho de las últimas 24 h), "identidad" (club o rivalidad colombiana), "amenaza" (una pérdida concreta: bajas,
+   lesión, racha en riesgo), "sorpresa" (algo que pasaba pocas veces de cada 100 y pasó), "brecha" (una pregunta
+   concreta que el video responde), "suspenso" (datos de menor a mayor, el más fuerte al final) o "municion" (un dato
+   raro que el hincha repite en el grupo). En nuestros datos lo que más vistas trajo fue noticia + estrella o club;
+   lo que menos, hablar del modelo: el modelo nunca es la historia, es la fuente del dato.
 
 FECHAS (obligatorio): cada historia es de HOY o de AYER, o es un partido/evento de hoy o mañana. Confirma en la web la
 fecha exacta del hecho (cuándo se jugó el partido, cuándo salió la noticia) y ponla en "fecha_del_hecho". Un partido que
@@ -272,7 +278,7 @@ SCHEMA = """Responde con este JSON:
 "fecha_del_hecho":"AAAA-MM-DD confirmada","tipo":"ya_paso | por_jugarse","franja":"dia | noche | todo",
 "ganchos":["3 ganchos distintos de máx. 12 palabras, sin porcentaje ni muletillas"],
 "formatos":["2 de: reel, pregunta, meme, noticia, sabias_que, mito_dato"],"redes":["tiktok","instagram","facebook","youtube"],
-"mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10,
+"mercado":"CO|MX|AR|ES|US|LATAM","fuerza":1-10,"palanca":"estrella|identidad|amenaza|sorpresa|brecha|suspenso|municion",
 "plan":{"referencia":"título o URL del video del libro cuya forma se sigue","formato":"texto sobre video | animación | ranking | comparativa | ...",
 "primer_segundo":"qué se ve y qué se dice en el segundo 0-1","estructura":["0-1 s ...","1-4 s ...","4-15 s ...","cierre"],
 "duracion_s":n,"tecnicas":["técnicas de animación concretas: zoom de golpe, conteo de número, subtítulos palabra por palabra..."],
@@ -354,7 +360,8 @@ def _clean(h: dict, i: int) -> dict | None:
             "dato": str(h.get("dato") or "")[:240], "fuente_dato": str(h.get("fuente_dato") or "")[:200],
             "partido_hoy": partido[:80], "fecha_del_hecho": str(h.get("fecha_del_hecho"))[:10],
             "tipo": str(h.get("tipo") or "")[:12], "franja": str(h.get("franja") or "todo")[:6], "ganchos": hooks, "formatos": fmts[:3],
-            "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza, "plan": _plan(h.get("plan"))}
+            "redes": redes, "mercado": str(h.get("mercado") or "LATAM")[:6], "fuerza": fuerza, "plan": _plan(h.get("plan")),
+            "palanca": str(h.get("palanca") or "")[:10]}
 
 
 LOG = print
@@ -408,7 +415,8 @@ def _sorpresa_story(x: dict) -> dict:
             "ganchos": [f"Esto pasa {n} veces de cada 100. Y pasó.",
                         f"El {x['perdedor']} perdió un partido que ganaba {100 - n} de cada 100 veces",
                         f"¿Viste lo del {x['ganador']}? Esto casi nunca pasa"],
-            "formatos": ["reel", "sabias_que"], "fuerza": 9, "fecha_del_hecho": x["fecha"], "tipo": "ya_paso", "franja": "todo"}
+            "formatos": ["reel", "sabias_que"], "fuerza": 9, "fecha_del_hecho": x["fecha"], "tipo": "ya_paso", "franja": "todo",
+            "palanca": "sorpresa"}
 
 
 def fallback(inp: dict) -> dict:

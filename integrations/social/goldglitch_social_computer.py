@@ -580,6 +580,11 @@ def save_social_metrics(net: str, detail: str) -> int:
     data = (data + rows)[-400:]
     with open(SOCIAL_METRICS, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+    try:                                  # the method's bandit learns from every new reading
+        import goldglitch_metodo as M
+        M.actualizar()
+    except Exception:
+        pass
     return len(rows)
 
 

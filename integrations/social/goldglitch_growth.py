@@ -699,7 +699,18 @@ def economics_table(metrics: dict, state: dict) -> dict:
             "paginas_30d": ((metrics or {}).get("analytics30") or {}).get("pages", [])[:10],
             "botones_mas_clicados_30d": ((metrics or {}).get("analytics30") or {}).get("ctas", [])[:10],
             "metricas_por_publicacion": (load(os.path.join(HERE, "redes_metricas_redes.json"), []) or [])[-40:],
+            "metodo_palancas": _metodo_informe(),
             "advertencia": "Muestra pequeña: trata las diferencias como hipótesis hasta tener 2+ semanas y repeticiones."}
+
+
+def _metodo_informe() -> dict:
+    """The lever experiment (goldglitch_metodo): which hook levers beat each network's recent median."""
+    try:
+        import goldglitch_metodo as M
+        M.actualizar()
+        return M.informe()
+    except Exception:
+        return {}
 
 
 def log_decisions(today: str, decisions: list[dict]) -> None:
