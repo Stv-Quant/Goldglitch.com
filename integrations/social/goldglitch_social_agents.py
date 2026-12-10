@@ -274,7 +274,9 @@ Datos (únicos números permitidos): {json.dumps(data, ensure_ascii=False)}
 {self._historia_ask() if data.get("historia") else ''}
 
 Entrega:
-- cover_title: título de portada, máx. 38 caracteres.
+- cover_title: título de portada, máx. 38 caracteres. Es la MINIATURA que decide si alguien toca el video: 2 a 5
+  palabras, una sola idea, un número o un nombre famoso cuando lo haya, y una brecha de curiosidad ("Pasó 3 de cada
+  100", "Nadie remata más que él", "¿Se cae el invicto?"). Nada genérico ("Datos del partido", "Análisis de hoy").
 - cover_subtitle: subtítulo de portada, máx. 90 caracteres.
 - ig: texto para Instagram (máx. 900 caracteres, gancho de curiosidad en la primera línea, saltos de línea, una pregunta
   para comentar, un "guárdalo / mándaselo a…" y termina diciendo que es gratis: registrándote en el enlace de la bio recibes alertas y ves las estadísticas a detalle).
