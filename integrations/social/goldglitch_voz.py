@@ -201,7 +201,13 @@ def _tempo(res: list) -> list:
 
 
 PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Glich punto com"),
-             (r"(?i)\bgold\s*glitch\b", "Gold Glich"), (r"(?i)\bEGG\b", "E, G, G"), (r"%", " por ciento")]
+             (r"(?i)\bgold\s*glitch\b", "Gold Glich"), (r"(?i)\bEGG\b", "E, G, G"), (r"%", " por ciento"),
+             # foreign names the Spanish voice gets wrong ("Kylian en Bapé"): written the way a narrator says them
+             (r"\bMbapp[ée]\b", "Embapé"), (r"\bØdegaard\b", "Ódegor"), (r"\bGy[öo]keres\b", "Yókeres"),
+             (r"\bHaaland\b", "Jóland"), (r"\bBellingham\b", "Bélingam"), (r"\bVin[íi]cius\b", "Vinísius"),
+             (r"\bLewandowski\b", "Levandoski"), (r"\bKane\b", "Kein"), (r"\bSalah\b", "Salá"), (r"\bMusiala\b", "Musiála"),
+             (r"\bWirtz\b", "Virts"), (r"\bSaka\b", "Sáka"), (r"\bRice\b", "Rais"), (r"\bDiomande\b", "Diomandé"),
+             (r"\bLamine Yamal\b", "Lamín Yamal"), (r"\bKvaratskhelia\b", "Kvaraskelia"), (r"\bØ", "O"), (r"ø", "o")]
 
 
 def pronuncia(text: str) -> str:
