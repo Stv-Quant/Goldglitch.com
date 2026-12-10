@@ -167,6 +167,11 @@ def scenes(d: dict, safe: bool = False) -> list[tuple[str, float, str, str]]:
     else:
         hook = PV._pick(k + "af", [f"{H} y {A} empataron {hs} a {as_}. ¿Quién mereció más? Mirá los datos.",
                                    f"Empate {hs} a {as_} entre {H} y {A}. Pero los números cuentan otra historia."])
+    x0 = [p for p in (d.get("x12") or []) if p is not None]
+    real0 = (round(float(x0[0] if hs > as_ else x0[2] if as_ > hs else x0[1]) * 100) if len(x0) == 3 else None)
+    upset = real0 is not None and real0 <= 15
+    out.append((PV.thumb(H, A, f"Así fue · {d['liga']}", ("¡NADIE LO VIO VENIR!" if upset else "ASÍ FUE EN DATOS"),
+                         f"{hs}-{as_}", (f"PASABA {real0} DE 100" if upset and not safe else "LOS NÚMEROS"), safe), 0.7, "still", ""))
     cover = (f"<div style='text-align:center;margin-top:40px'><div data-a='in' class='kick'>Así fue · {V.esc(d['liga'])}</div>"
              f"<div style='display:flex;justify-content:center;align-items:center;gap:28px;margin-top:40px'>"
              f"<div data-a='pop' data-d='.3'>{PV.circle(H, 180, ch)}</div>"

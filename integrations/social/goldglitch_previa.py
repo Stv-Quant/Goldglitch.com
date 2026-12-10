@@ -376,19 +376,41 @@ body{width:1080px;height:1920px;overflow:hidden;background:#07100c;color:#f3f1ea
 #   data-a="in" fade+rise · "pop" scale in · "grow" bar width to data-w% · "count" number to data-v (data-dec, data-suf)
 #   "draw" an SVG path drawing itself · data-d delay · data-u duration. Plus a slow push-in and the caption fading in.
 RUNTIME = """<script>
+// Motion vocabulary (find-animation-opportunities / emil-design-eng): ease-out expo for entrances, a damped spring for
+// pops, staggered kinetic titles, blur-in, clip-path wipes for cards, a ticker for numbers, a sheen on the verdict,
+// slow ambient drift in the background and a quick exit so scenes cut on motion. All driven by the frame clock.
+(function(){
+ const h1=document.querySelector('.h1');
+ if(h1&&!h1.dataset.split){h1.dataset.split='1';const ws=h1.textContent.trim().split(/\\s+/);
+  h1.innerHTML=ws.map((w,i)=>'<span class="w" style="display:inline-block;will-change:transform" data-i="'+i+'">'+w+'</span>').join(' ');
+  h1.style.opacity=1;h1.removeAttribute('data-a')}
+})();
 window.__egg=function(t,d){
- const ez=x=>{x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)};
+ const cl=x=>Math.min(1,Math.max(0,x)), ez=x=>{x=cl(x);return x===1?1:1-Math.pow(2,-10*x)},
+  spring=x=>{x=Math.max(0,x);return 1-Math.exp(-7*x)*Math.cos(10*x)};
  document.querySelectorAll('[data-a]').forEach(el=>{
-  const dl=parseFloat(el.dataset.d||0),du=parseFloat(el.dataset.u||.7),p=ez((t-dl)/du),a=el.dataset.a;
-  if(a==='in'){el.style.opacity=p;el.style.transform='translateY('+((1-p)*46)+'px)'}
-  else if(a==='pop'){el.style.opacity=p;el.style.transform='scale('+(.55+.45*p+.06*Math.sin(Math.min(1,p)*Math.PI))+')'}
-  else if(a==='grow'){el.style.width=(p*parseFloat(el.dataset.w))+'%'}
-  else if(a==='count'){const v=parseFloat(el.dataset.v),dec=parseInt(el.dataset.dec||0);
-    el.textContent=(v*p).toFixed(dec).replace('.',',')+(el.dataset.suf||'')}
+  const dl=parseFloat(el.dataset.d||0),du=parseFloat(el.dataset.u||.7),r=(t-dl)/du,p=ez(r),a=el.dataset.a;
+  if(a==='in'){el.style.opacity=cl(r*1.6);el.style.transform='translateY('+((1-p)*56)+'px)';el.style.filter='blur('+((1-p)*10).toFixed(2)+'px)'}
+  else if(a==='pop'){const s=r<=0?0:spring(r*1.4);el.style.opacity=cl(r*3);el.style.transform='scale('+(0.6+0.4*s)+')'}
+  else if(a==='grow'){el.style.width=(ez(r)*parseFloat(el.dataset.w))+'%'}
+  else if(a==='count'){const v=parseFloat(el.dataset.v),dec=parseInt(el.dataset.dec||0),q=ez((t-dl)/1.1);
+    el.style.fontVariantNumeric='tabular-nums';el.textContent=(v*q).toFixed(dec).replace('.',',')+(el.dataset.suf||'');
+    const land=t-dl-1.1;el.style.transform=land>0&&land<.5?'scale('+(1+.12*Math.exp(-land*9)*Math.cos(land*22))+')':''}
   else if(a==='draw'){const L=el.getTotalLength();el.style.strokeDasharray=L;el.style.strokeDashoffset=L*(1-p)}
+  else if(a==='wipe'){el.style.clipPath='inset(0 '+((1-p)*100).toFixed(2)+'% 0 0 round 28px)'}
  });
- const pn=document.querySelector('.panel');if(pn)pn.style.transform='scale('+(1+.025*Math.min(1,t/Math.max(d,1)))+')';
- const cap=document.querySelector('.cap');if(cap){const p=ez((t-.25)/.5);cap.style.opacity=p;cap.style.transform='translateY('+((1-p)*20)+'px)'}
+ document.querySelectorAll('.h1 .w').forEach(w=>{const r=(t-.08-.07*(+w.dataset.i))/.55,p=ez(r);
+  w.style.opacity=cl(r*2);w.style.transform='translateY('+((1-p)*80)+'px) rotateX('+((1-p)*-70)+'deg)'});
+ document.querySelectorAll('.card').forEach((c,i)=>{if(!c.dataset.a&&!c.closest('[data-a=wipe]')){const r=(t-.15-.08*i)/.6;c.style.clipPath='inset(0 '+((1-ez(r))*100).toFixed(2)+'% 0 0 round 28px)'}});
+ document.querySelectorAll('.verdict').forEach(v=>{const x=((t*.55)%1.6)*160-30;
+  v.style.backgroundImage='linear-gradient(105deg,transparent '+(x-12)+'%,rgba(255,255,255,.55) '+x+'%,transparent '+(x+12)+'%)';
+  v.style.boxShadow='0 0 '+(30+18*Math.sin(t*3))+'px #d4af3766'});
+ document.querySelectorAll('.hdr .t').forEach((e,i)=>{e.style.transform='translateY('+(Math.sin(t*1.6+i*1.3)*5).toFixed(2)+'px)'});
+ const bg=document.querySelector('.bg');if(bg)bg.style.transform='scale(1.08) translate('+(Math.sin(t*.35)*24).toFixed(1)+'px,'+(Math.cos(t*.3)*18).toFixed(1)+'px)';
+ const dots=document.querySelector('.dots');if(dots)dots.style.backgroundPosition='0 '+(t*22).toFixed(1)+'px';
+ const pn=document.querySelector('.panel'),out=cl((t-(d-.22))/.22);
+ if(pn){pn.style.transform='scale('+(1+.03*Math.min(1,t/Math.max(d,1))+.04*out)+')';pn.style.opacity=1-out*.85;pn.style.filter='blur('+(out*8).toFixed(2)+'px)'}
+ const cap=document.querySelector('.cap');if(cap){const p=ez((t-.25)/.5);cap.style.opacity=p*(1-out);cap.style.transform='translateY('+((1-p)*20)+'px)'}
 };
 </script>"""
 
@@ -415,6 +437,30 @@ def page(home: str, away: str, kicker: str, title: str, body: str, caption: str,
             + (f"<div style='position:absolute;left:60px;right:60px;bottom:100px;text-align:center;color:#6f7a74;font-size:20px'>"
                f"{V.esc(' · '.join(used))}</div>" if used else "")
             + f"<div class='foot'>{foot}</div>{RUNTIME}</body></html>")
+
+
+def thumb(home: str, away: str, kicker: str, headline: str, center: str = "VS", tag: str = "", safe: bool = False) -> str:
+    """First frame = the thumbnail Instagram, Facebook and YouTube show in the grid. Built like covers that get clicks:
+    one idea in 2-4 huge words, two big faces/shirts, one number or VS in the middle, max contrast, nothing animated
+    (frame 0 must already be complete)."""
+    V = _V()
+    ch, ca = V.club_colors(home)[0], V.club_colors(away)[0]
+    size = 112 if len(headline) <= 12 else 92 if len(headline) <= 18 else 76
+    tagh = (f"<div style='display:inline-block;margin-top:34px;background:#ff2e4d;color:#fff;font-weight:900;font-size:46px;"
+            f"padding:14px 34px;border-radius:16px;letter-spacing:.04em;transform:rotate(-2deg)'>{V.esc(tag)}</div>") if tag else ""
+    CREDITS.clear()
+    body = (f"<div style='position:absolute;top:250px;left:0;right:0;text-align:center'>"
+            f"<div class='kick' style='font-size:36px'>{V.esc(kicker)}</div>"
+            f"<div style='display:flex;justify-content:center;align-items:center;gap:30px;margin-top:70px'>"
+            f"<div style='text-align:center'>{circle(home, 330, ch)}<div style='font-weight:900;font-size:44px;margin-top:22px;text-transform:uppercase'>{V.esc(home)[:14]}</div></div>"
+            f"<div class='big' style='font-size:{150 if len(center) > 3 else 170}px;color:#d4af37;white-space:nowrap;flex:none;"
+            f"text-shadow:0 0 50px #d4af3788'>{V.esc(center)}</div>"
+            f"<div style='text-align:center'>{circle(away, 330, ca)}<div style='font-weight:900;font-size:44px;margin-top:22px;text-transform:uppercase'>{V.esc(away)[:14]}</div></div></div>"
+            f"<div class='h1' data-split='1' style='font-size:{size}px;margin:80px 50px 0;color:#fff;text-shadow:0 10px 40px #000'>{V.esc(headline)}</div>"
+            f"{tagh}</div>")
+    foot = "<span>@easygoldglitch</span><span>datos de fútbol</span>" if safe else "<span>easygoldglitch.com</span><span>datos de fútbol</span>"
+    return (f"<!doctype html><html><head><meta charset='utf-8'><style>{V.FONTS}{CSS}</style></head><body>"
+            f"<div class='bg'></div><div class='dots'></div>{body}<div class='foot'>{foot}</div>{RUNTIME}</body></html>")
 
 
 def _vsbar(label: str, a: float, b: float, ca: str, cb: str, d: float, dec: int = 2) -> str:
@@ -501,6 +547,8 @@ def scenes(d: dict, x12: list | None = None, safe: bool = False) -> list[tuple[s
         hook = _pick(k + "h", [f"{H} contra {A}. Quedate, que te lo explico en datos antes del pitazo.",
                                f"¡Ey! {H} contra {A}. ¿Vos ya viste lo que dicen los números?",
                                f"{H} contra {A}. Pilas, que los datos dicen cosas que nadie te está contando."])
+    out.append((thumb(H, A, f"La previa · {comp}{hora}", "¿Quién gana hoy?" if not instancia else f"¿Quién pasa a {instancia.replace('la ', '').replace('los ', '')}?",
+                      "VS", "EN DATOS", safe), 0.7, "still", ""))
     big = lambda name: 104 if len(name) <= 10 else 84 if len(name) <= 15 else 66
     cover = (f"<div style='text-align:center;margin-top:30px'><div data-a='in' class='kick'>La previa completa · {V.esc(comp)}{hora}</div>"
              f"<div style='display:flex;justify-content:center;gap:40px;margin-top:70px'>"
