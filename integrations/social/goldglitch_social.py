@@ -695,7 +695,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
                                               json.dumps(data.get("pick_ancla") or {}, ensure_ascii=False)))
         post = {**post, "palanca": M.elegir_para(post, _txt, t, (hist or {}).get("palanca"))}
         post["gancho"] = M.gancho_para(post)
-        log(f"  método: palanca '{post['palanca']}', gancho '{post['gancho']}'")
+        post["cierre"] = M.cierre_para(post)
+        log(f"  método: palanca '{post['palanca']}', gancho '{post['gancho']}', cierre '{post['cierre']}'")
     except Exception as e:
         log(f"  método: sin palanca ({e})")
     tx = ag.write(post, data)
@@ -703,6 +704,8 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         tx["palanca"] = post["palanca"]
     if post.get("gancho"):
         tx["gancho"] = post["gancho"]
+    if post.get("cierre"):
+        tx["cierre"] = post["cierre"]
     if t not in ("picks_dia", "resultados", "nba"):     # picks/results come from our own feed with real dates
         published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
             + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
