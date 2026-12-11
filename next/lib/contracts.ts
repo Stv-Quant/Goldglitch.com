@@ -239,7 +239,7 @@ export const metricsSchema = z.object({
 
 /**
  * A pick SQPC chose before kickoff and then settled against the real result. "featured" = the strongest selection
- * (≥80%) of a match, the one shown in "Picks destacados"; "value" = a validated value bet with its price.
+ * (≥90%) of a match, the one shown in "Picks destacados"; "value" = a validated value bet with its price.
  */
 export const trackedPickSchema = z.object({
   id,

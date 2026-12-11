@@ -793,7 +793,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
     return {"feed": feed, "story": None, "video": video, "reel": _as_reel(t, video), "texts": tx, "shown": shown_keys, "shown_rows": shown_rows}
 
 
-ANCHOR_P = float(os.environ.get("REDES_ANCLA_P", "0.85"))
+ANCHOR_P = max(0.90, float(os.environ.get("REDES_ANCLA_P", "0.90")))   # picks are 90%+ since 2026-12-11
 TIKTOK_SAFE_BRIEF = (
     "TIKTOK (normas estrictas sobre apuestas): nada de probabilidades de quién gana, pronósticos, picks, predicciones, "
     "aciertos del modelo, '+18', sitio web, enlaces ni registro. Solo la historia, datos históricos verificables (rachas, "

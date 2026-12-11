@@ -140,7 +140,7 @@ export function MatchView({ m }: { m: MatchData | { locked: true; sport: Sport }
             <h2 id="h-picks" className="font-display text-3xl">
               Lo más probable <span className="num text-sm font-normal text-lo">· {Math.round(PICK_MIN * 100)}% o más</span>
             </h2>
-            <p className="text-[11px] text-lo">Probabilidad, no certeza: un 80% falla 1 de cada 5 veces.</p>
+            <p className="text-[11px] text-lo">Probabilidad, no certeza: un 90% falla 1 de cada 10 veces.</p>
           </div>
           {m.picks.length > 0 ? (
             <PicksList picks={m.picks} match={m.picks.some((k) => k.key.startsWith("sqpc_")) && m.status === "scheduled"
@@ -148,7 +148,7 @@ export function MatchView({ m }: { m: MatchData | { locked: true; sport: Sport }
               : undefined} />
           ) : (
             <LockedPanel tier="Pro" title={`${m.picksLocked} pick${m.picksLocked === 1 ? "" : "s"} del modelo en este partido`}>
-              {"Las selecciones con 80% o más de probabilidad según el modelo, con su nivel de confianza."}
+              {"Las selecciones con 90% o más de probabilidad según el modelo, con su nivel de confianza."}
             </LockedPanel>
           )}
         </section>

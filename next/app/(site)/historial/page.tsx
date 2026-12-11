@@ -9,7 +9,7 @@ import { SPORT_LABEL } from "@/lib/sports";
 
 export const metadata: Metadata = {
   title: "Historial de aciertos y fallos",
-  description: "Cada pick de Goldglitch (80% o más), acertado o fallado, guardado antes del partido. Gratis y público: mira si cuando decimos 85% pasa el 85% de las veces.",
+  description: "Cada pick de Goldglitch (90% o más), acertado o fallado, guardado antes del partido. Gratis y público: mira si cuando decimos 92% pasa el 92% de las veces.",
   alternates: { canonical: "/historial" },
 };
 export const dynamic = "force-dynamic";
@@ -37,11 +37,13 @@ export default async function HistorialPage() {
         <p className="eyebrow">Seguimiento de picks</p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight">Cada pick que el sistema escoge, acertado o fallado</h2>
         <p className="mt-2 text-mid max-w-3xl text-sm leading-relaxed">
-          Cada pick que mostramos (toda selección con 80% o más según el modelo, en todos los deportes) queda guardado antes
-          de que empiece el partido y se liquida con el resultado real. No se borra ni se edita nada después del inicio. Un pick de 85% debe
-          fallar más o menos 15 de cada 100 veces: lo que medimos es si la tasa real se parece a la que estimó el modelo.
-          Desde el 25 de noviembre de 2026 el umbral de pick es 80%: este historial cuenta todos los picks de 80% o más, también
-          los anteriores a esa fecha. Los de 75–80% que se mostraron antes siguen guardados y no se borraron, pero ya no son picks.
+          Cada pick que mostramos (toda selección con 90% o más según el modelo) queda guardado antes de que empiece el partido
+          y se liquida con el resultado real. No se borra ni se edita nada después del inicio. Un pick de 92% debe fallar más o
+          menos 8 de cada 100 veces: lo que medimos es si la tasa real se parece a la que estimó el modelo.
+          Desde el 11 de diciembre de 2026 el umbral de pick es 90% (antes fue 80%, y 75% hasta el 25 de noviembre): este
+          historial cuenta todos los picks de 90% o más, también los anteriores a esa fecha, acertados y fallados. Los de menos
+          de 90% que se mostraron antes siguen guardados y no se borraron, pero ya no son picks. Los e-sports dejaron de
+          cubrirse y no cuentan.
         </p>
         <TrackRecord featured={featured} value={value} rows={recent} />
       </div>

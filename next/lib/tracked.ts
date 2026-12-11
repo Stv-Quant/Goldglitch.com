@@ -83,13 +83,17 @@ export type KindSummary = {
 };
 
 export function bandOf(p: number): string {
-  return p < 0.85 ? "80–85%" : p < 0.9 ? "85–90%" : p < 0.95 ? "90–95%" : "95%+";
+  return p < 0.9 ? "<90%" : p < 0.93 ? "90–93%" : p < 0.96 ? "93–96%" : "96%+";
 }
 
-/** The record counts only picks at PICK_MIN or more (80% since 2026-11-25). Older 75–80% picks stay stored but out of it. */
-export const FEATURED_ONLY = `(kind <> 'featured' OR p >= ${PICK_MIN})`;
+/**
+ * The record counts only picks at PICK_MIN or more (90% since 2026-12-11; it was 80%, and 75% before 2026-11-25) and no
+ * e-sports (retired 2026-12-11). Older picks below the line stay stored, unchanged, but out of the record.
+ */
+export const FEATURED_ONLY = `(p >= ${PICK_MIN} AND sport <> 'esports')`;
+export const inRecord = (r: { p: number; sport: string }) => r.p >= PICK_MIN && r.sport !== "esports";
 
-const BAND_SQL = `CASE WHEN p < 0.85 THEN '80–85%' WHEN p < 0.9 THEN '85–90%' WHEN p < 0.95 THEN '90–95%' ELSE '95%+' END`;
+const BAND_SQL = `CASE WHEN p < 0.9 THEN '<90%' WHEN p < 0.93 THEN '90–93%' WHEN p < 0.96 THEN '93–96%' ELSE '96%+' END`;
 
 /**
  * Same numbers as summarize(), computed in SQL so the record stays fast with tens of thousands of picks.
@@ -156,7 +160,7 @@ function bucket(rows: TrackedRow[], key: (r: TrackedRow) => string): Bucket[] {
 
 /** Pure aggregation (tested): pending and void rows never count toward the hit rate. */
 export function summarize(all: TrackedRow[], kind: TrackedRow["kind"]): KindSummary {
-  const rows = all.filter((r) => r.kind === kind && (kind !== "featured" || r.p >= PICK_MIN));
+  const rows = all.filter((r) => r.kind === kind && inRecord(r));
   const done = rows.filter((r) => r.status === "won" || r.status === "lost");
   const won = done.filter((r) => r.status === "won").length;
   const priced = done.filter((r) => typeof r.profit === "number");

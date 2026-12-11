@@ -4,7 +4,7 @@ import { readSigned } from "@/lib/signed";
 export const dynamic = "force-dynamic";
 
 /**
- * Private report for the PC (signed): every pending football pick with p ≥ min (default 0.85) in the next `hours`
+ * Private report for the PC (signed): every pending football pick with p ≥ min (default and floor 0.90: picks below 90% are retired since 2026-12-11) in the next `hours`
  * (default 48), all markets of each match, plus the settled history of picks ≥ min so the PC can check calibration
  * by market family. Never published.
  */
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   } catch {
     /* defaults */
   }
-  const min = Math.min(0.99, Math.max(0.5, Number(body.min) || 0.85));
+  const min = Math.min(0.99, Math.max(0.9, Number(body.min) || 0.9));
   const hours = Math.min(96, Math.max(1, Number(body.hours) || 48));
   const now = Date.now();
   const db = await getDB();

@@ -14,8 +14,8 @@ export type Pick = {
   grade?: string | null;
 };
 
-export const PICK_MIN = 0.8;      // highlighted in each match (80%+ since 2026-11-25; was 75%)
-export const PICK_FEATURED = 0.8; // featured on the app home
+export const PICK_MIN = 0.9;      // highlighted in each match (90%+ since 2026-12-11; 80% from 2026-11-25, 75% before)
+export const PICK_FEATURED = 0.9; // featured on the app home
 
 /** Same wording as SQPC's tracker (label_of), so a pick on the page and its tracked result share one label. */
 export function pickLabel(market: string | null | undefined, selection: string | null | undefined): string {

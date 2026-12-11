@@ -15,7 +15,7 @@ Tú revisas el reporte y, si quieres, armas la apuesta en BetPlay. Es informaci�
 
     python goldglitch_combinadas.py                # reporte en reportes\\combinadas_FECHA.html (se abre solo)
 Ajustes opcionales en el .env:
-    COMB_MIN_P=0.80  COMB_MIN_CUOTA=2.0  COMB_MAX_CUOTA=100  COMB_BANCA=  COMB_MAX_SEL=3  COMB_OPCIONES=3  COMB_HORAS=48
+    COMB_MIN_P=0.90  COMB_MIN_CUOTA=2.0  COMB_MAX_CUOTA=100  COMB_BANCA=  COMB_MAX_SEL=3  COMB_OPCIONES=3  COMB_HORAS=48
     BETPLAY_KAMBI=betplay     (código de BetPlay en Kambi; si falla, se detecta solo abriendo betplay.com.co)
 """
 from __future__ import annotations
@@ -506,7 +506,7 @@ Calibración general del modelo en picks de {info['min_p'] * 100:.0f}%+: {info['
 # ------------------------------------------------------------------ main
 def main() -> int:
     load_env()
-    min_p, min_odds = env_f("COMB_MIN_P", 0.80), env_f("COMB_MIN_CUOTA", 2.0)
+    min_p, min_odds = max(0.90, env_f("COMB_MIN_P", 0.90)), env_f("COMB_MIN_CUOTA", 2.0)
     max_sel, want, hours = int(env_f("COMB_MAX_SEL", 3)), int(env_f("COMB_OPCIONES", 3)), env_f("COMB_HORAS", 48)
     print(f"Picks de {min_p * 100:.0f}% o más de las próximas {hours:.0f} h…")
     data = signed("/api/social/candidatos", {"min": min_p, "hours": hours})

@@ -17,7 +17,6 @@ const COLUMNS = [
     links: [
       { href: "/app", label: "Fútbol" },
       { href: "/app", label: "Béisbol · Baloncesto · Hockey" },
-      { href: "/app", label: "E-sports · pronto" },
       { href: "/app", label: "Tenis · pronto" },
     ],
   },

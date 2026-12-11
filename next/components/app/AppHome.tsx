@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Prob, ProbLegend } from "@/components/stats/Prob";
 import { LEAGUE_GROUPS, compareLeagues, leagueInfo } from "@/lib/leagues";
 import { probColor } from "@/lib/probScale";
+import { PICK_FEATURED } from "@/lib/picks";
 import { Crest, useCrests } from "./Crest";
 import { SportIcon } from "./SportBadge";
 
@@ -25,7 +26,7 @@ const DAYS = [
   { id: "todo", label: "Todo" },
 ] as const;
 const SHOW = 40;
-const FEATURED = 0.8;
+const FEATURED = PICK_FEATURED;
 const TZ = "America/Bogota";
 
 const fmtKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -117,7 +118,7 @@ export function AppHome() {
       {/* Summary: one quiet strip instead of three boxes */}
       <dl className="grid grid-cols-3 divide-x divide-[var(--border-soft)] rounded-xl border border-line">
         <Stat label="partidos" value={view ? String(view.upcoming.length) : "·"} />
-        <Stat label="picks de 80%+" value={view ? String(view.picks) : "·"} locked={!pro && !!view?.picks} />
+        <Stat label="picks de 90%+" value={view ? String(view.picks) : "·"} locked={!pro && !!view?.picks} />
         <Stat label="mejor pick" p={pro && view?.best ? view.best : undefined} value={view ? "—" : "·"} locked={!pro && !!view?.picks} />
       </dl>
 
@@ -164,9 +165,9 @@ export function AppHome() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="h-featured" className="flex items-baseline gap-3">
               <span className="font-display text-3xl text-hi">Picks destacados</span>
-              <span className="num text-xs text-lo">80% o más según el modelo</span>
+              <span className="num text-xs text-lo">90% o más según el modelo</span>
             </h2>
-            <p className="text-[11px] text-lo">Probabilidad, no certeza: un 80% falla 1 de cada 5 veces.</p>
+            <p className="text-[11px] text-lo">Probabilidad, no certeza: un 90% falla 1 de cada 10 veces.</p>
           </div>
           {pro ? (
             <ul className="scroll-x -mx-4 mt-4 flex snap-x gap-3 px-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
@@ -195,7 +196,7 @@ export function AppHome() {
             </ul>
           ) : (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
-              <p className="text-sm text-mid">Hay <span className="num text-gold">{view.picks}</span> selecciones con 80% o más en estos partidos. Los picks se ven con tu cuenta gratis.</p>
+              <p className="text-sm text-mid">Hay <span className="num text-gold">{view.picks}</span> selecciones con 90% o más en estos partidos. Los picks se ven con tu cuenta gratis.</p>
               <Link href="/acceso" className="btn-gold px-4 py-2 text-sm">Crear cuenta gratis</Link>
             </div>
           )}
@@ -302,7 +303,7 @@ function Row({ m, pro, three, crest }: { m: M; pro: boolean; three: boolean; cre
                 {n > 1 && <span className="text-lo">+{n - 1}</span>}
               </>
             ) : (
-              <span className="text-lo">{n} pick{n === 1 ? "" : "s"} de 80%+</span>
+              <span className="text-lo">{n} pick{n === 1 ? "" : "s"} de 90%+</span>
             )}
           </div>
         )}

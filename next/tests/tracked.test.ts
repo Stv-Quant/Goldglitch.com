@@ -11,8 +11,10 @@ const row = (over: Partial<TrackedRow>): TrackedRow => ({
 describe("tracked picks summary", () => {
   it("counts only won/lost toward the hit rate and compares it with the promised probability", () => {
     const rows = [
-      row({ p: 0.9 }), row({ p: 0.8, status: "lost" }), row({ p: 0.95 }), row({ status: "void" }), row({ status: "pending" }),
-      row({ kind: "value", p: 0.45, price: 2.4, profit: 1.4 }), row({ kind: "value", p: 0.4, price: 2.6, status: "lost", profit: -1 }),
+      row({ p: 0.9 }), row({ p: 0.92, status: "lost" }), row({ p: 0.95 }), row({ status: "void", p: 0.91 }), row({ status: "pending", p: 0.93 }),
+      row({ p: 0.85 }), row({ p: 0.95, sport: "esports" }),   // below the 90% line and e-sports: stored, out of the record
+      row({ kind: "value", p: 0.91, price: 2.4, profit: 1.4 }), row({ kind: "value", p: 0.92, price: 2.6, status: "lost", profit: -1 }),
+      row({ kind: "value", p: 0.45, price: 2.4, profit: 1.4 }),
     ];
     const f = summarize(rows, "featured");
     expect(f.settled).toBe(3);
@@ -20,14 +22,14 @@ describe("tracked picks summary", () => {
     expect(f.void).toBe(1);
     expect(f.pending).toBe(1);
     expect(f.hitRate).toBeCloseTo(2 / 3);
-    expect(f.expected).toBeCloseTo((0.9 + 0.8 + 0.95) / 3);
-    expect(f.curve.at(-1)!.diff).toBeCloseTo(2 - (0.9 + 0.8 + 0.95));
+    expect(f.expected).toBeCloseTo((0.9 + 0.92 + 0.95) / 3);
+    expect(f.curve.at(-1)!.diff).toBeCloseTo(2 - (0.9 + 0.92 + 0.95));
     const v = summarize(rows, "value");
     expect(v.profit).toBeCloseTo(0.4);
     expect(v.roi).toBeCloseTo(0.2);
   });
   it("bands", () => {
-    expect([0.8, 0.86, 0.91, 0.97].map(bandOf)).toEqual(["80–85%", "85–90%", "90–95%", "95%+"]);
+    expect([0.86, 0.91, 0.94, 0.97].map(bandOf)).toEqual(["<90%", "90–93%", "93–96%", "96%+"]);
   });
   it("batch accepts tracked picks and rejects bad status", () => {
     const base = { batchId: "b1", source: "sqpc" };
