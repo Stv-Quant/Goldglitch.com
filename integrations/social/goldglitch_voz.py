@@ -201,7 +201,9 @@ def _tempo(res: list) -> list:
 
 
 PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Glich punto com"),
-             (r"(?i)\bgold\s*glitch\b", "Gold Glich"), (r"(?i)\bEGG\b", "E, G, G"), (r"%", " por ciento"),
+             (r"(?i)\beasy\s*gold\s*glitch\b", "Isi Gold Glich"), (r"(?i)\bgold\s*glitch\b", "Gold Glich"),
+             # the brand is always said in full: the owner's recordings say "Easy Gold Glitch", never the letters
+             (r"\bEGG\b", "Isi Gold Glich"), (r"%", " por ciento"),
              # foreign names the Spanish voice gets wrong ("Kylian en Bapé"): written the way a narrator says them
              (r"\bMbapp[ée]\b", "Embapé"), (r"\bØdegaard\b", "Ódegor"), (r"\bGy[öo]keres\b", "Yókeres"),
              (r"\bHaaland\b", "Jóland"), (r"\bBellingham\b", "Bélingam"), (r"\bVin[íi]cius\b", "Vinísius"),

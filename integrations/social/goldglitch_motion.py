@@ -158,12 +158,13 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
     ctx = (f"<script>window.__look={look!r};window.__scene=[{scene[0]},{scene[1]}];"
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
+    import goldglitch_tres as _T3            # every scene, every format: a real 3D world under the text (three.js)
     if look == "previa":      # the data-dashboard format (goldglitch_previa) brings its own clock-driven animation
-        return html.replace("</body>", ctx + "</body>", 1) if "</body>" in html else html + ctx
+        return _T3.inject(html.replace("</body>", ctx + "</body>", 1) if "</body>" in html else html + ctx)
     import goldglitch_dopamina as _D
     eng = (ctx + _D.TICK + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
            + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.DOPA)
-    return html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng
+    return _T3.inject(html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng)
 
 
 def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "terminal", scene: tuple[int, int] = (0, 1),
@@ -173,10 +174,14 @@ def scene_frames(pg, html: str, seconds: float, out_dir: str, look: str = "termi
     os.makedirs(out_dir, exist_ok=True)
     pg.set_content(inject(html, look, scene, meta, prev), wait_until="networkidle")
     pg.evaluate("document.fonts.ready.then(()=>1)")
+    try:                                     # the 3D layer builds its world (fonts, crests, environment) first
+        pg.wait_for_function("window.__tresReady!==false", timeout=20000)
+    except Exception:
+        pass
     fps = fps_for(look)
     n = max(2, int(round(seconds * fps)))
     for i in range(n):
-        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f});window.__pop&&window.__pop({i / fps:.4f},{seconds:.4f});window.__alerta&&window.__alerta({i / fps:.4f},{seconds:.4f});window.__real&&window.__real({i / fps:.4f},{seconds:.4f});window.__arte&&window.__arte({i / fps:.4f},{seconds:.4f});window.__dopa&&window.__dopa({i / fps:.4f},{seconds:.4f})")
+        pg.evaluate(f"window.__egg({i / fps:.4f},{seconds:.4f});window.__soul&&window.__soul({i / fps:.4f},{seconds:.4f},{i});window.__lux&&window.__lux({i / fps:.4f},{seconds:.4f});window.__sig&&window.__sig({i / fps:.4f},{seconds:.4f});window.__toon&&window.__toon({i / fps:.4f},{seconds:.4f});window.__pop&&window.__pop({i / fps:.4f},{seconds:.4f});window.__alerta&&window.__alerta({i / fps:.4f},{seconds:.4f});window.__real&&window.__real({i / fps:.4f},{seconds:.4f});window.__arte&&window.__arte({i / fps:.4f},{seconds:.4f});window.__dopa&&window.__dopa({i / fps:.4f},{seconds:.4f});window.__tres&&window.__tres({i / fps:.4f},{seconds:.4f})")
         if meta and meta.get("bg"):          # over a 3D clip: keep the page transparent, composite later in ffmpeg
             pg.screenshot(path=os.path.join(out_dir, f"{i + 1:04d}.png"), type="png", omit_background=True)
         else:
@@ -191,7 +196,8 @@ def render_scenes(htmls: list[str], seconds: list[float], base_dir: str, look: s
     from playwright.sync_api import sync_playwright
     dirs, prev = [], None
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        # WebGL for the 3D layer: the GPU when there is one, software rendering otherwise (newer Chromium needs the flag)
+        b = pw.chromium.launch(args=["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--enable-webgl"])
         pg = b.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
         for i, (h, s) in enumerate(zip(htmls, seconds)):
             d = os.path.join(base_dir, f"s{i + 1:02d}")
