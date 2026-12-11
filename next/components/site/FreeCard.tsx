@@ -3,7 +3,7 @@ import Link from "next/link";
 /** Goldglitch is free: the only thing an account asks for is an email. What it unlocks, in one card. */
 export const FREE_FEATURES = [
   "Probabilidades de cada partido: ganador, goles, córners, tarjetas, remates y jugadores",
-  "Picks del modelo con 80% o más, partido por partido",
+  "Picks del modelo con 90% o más, partido por partido",
   "xG, marcadores más probables y portería a cero",
   "Fútbol, béisbol, baloncesto, hockey y NFL",
   "Alertas de los partidos que te interesan",

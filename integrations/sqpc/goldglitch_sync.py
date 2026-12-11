@@ -163,11 +163,12 @@ def main_line(lines: dict, side: str) -> tuple[str, dict] | None:
     return best
 
 
-PICK_MIN = 0.80   # 80%+ since 2026-11-25 (was 75%)
+PICK_MIN = 0.90   # 90%+ since 2026-12-11 (80% from 2026-11-25, 75% before)
+ESPORTS_ON = os.environ.get("GG_ESPORTS", "0") == "1"   # e-sports retired from the site on 2026-12-11
 
 
 def sqpc_picks(d: dict) -> list[dict]:
-    """SQPC's own ranked selections at ≥80% (players, goals, half-time, corners…), best first."""
+    """SQPC's own ranked selections at ≥90% (players, goals, half-time, corners…), best first."""
     out = []
     for pk in d.get("picks") or []:
         p = pk.get("p")
@@ -519,7 +520,7 @@ def build(reports: str, days: int, include_ncaab: bool, now_ms: int) -> tuple[di
     latest: dict[str, tuple[int, dict, dict]] = {}
     past_local: dict = {}
     ep = os.path.join(reports, "esports_events.json")
-    if os.path.exists(ep):
+    if ESPORTS_ON and os.path.exists(ep):
         try:
             with open(ep, encoding="utf-8") as f:
                 events = json.load(f)
@@ -966,7 +967,7 @@ def main() -> int:
         print(f"Parte {i}/{len(parts)}: {json.dumps(r, ensure_ascii=False)}")
         sent_ok += part.get("trackedPicks", [])
     # E-sports travel apart: a site without e-sports yet (deploy or migration 0010 pending) must never block the rest.
-    if not failed and side:
+    if not failed and side and ESPORTS_ON:
         for part in split_batch(side):
             try:
                 r = publish(part, url, secret)

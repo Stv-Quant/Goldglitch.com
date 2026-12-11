@@ -3,7 +3,7 @@ import { FreeCard } from "@/components/site/FreeCard";
 
 export const metadata: Metadata = {
   title: "Gratis: estadísticas de fútbol sin pagar",
-  description: "Goldglitch es gratis: probabilidades, picks de 80%+, goles, córners, tarjetas y jugadores de cada partido. Sin planes de pago ni tarjeta: solo regístrate con tu correo.",
+  description: "Goldglitch es gratis: probabilidades, picks de 90%+, goles, córners, tarjetas y jugadores de cada partido. Sin planes de pago ni tarjeta: solo regístrate con tu correo.",
   alternates: { canonical: "/planes" },
 };
 

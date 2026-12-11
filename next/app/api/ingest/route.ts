@@ -4,6 +4,7 @@ import { hmacSha256Hex, safeEqual, sha256Hex } from "@/lib/crypto";
 import { getDB } from "@/lib/env";
 import { getIngestSecret } from "@/lib/ingestKey";
 import { acceptedSports, filterBySport } from "@/lib/schema";
+import { PUBLIC_SPORTS, isPublicSport, type Sport } from "@/lib/sports";
 import { ensureTrackedTable, trackedPickStatements } from "@/lib/tracked";
 
 const MAX_SKEW_MS = 5 * 60 * 1000;
@@ -56,7 +57,10 @@ export async function POST(request: Request) {
   } catch {
     accepted = null;
   }
-  const { batch: b, skipped } = filterBySport(parsed.data, accepted);
+  // E-sports are retired from the site (2026-12-11): their rows and tracked picks are dropped here, whatever SQPC sends.
+  const ok = new Set<Sport>([...(accepted ?? PUBLIC_SPORTS)].filter(isPublicSport) as Sport[]);
+  const { batch: b0, skipped } = filterBySport(parsed.data, ok);
+  const b = { ...b0, trackedPicks: b0.trackedPicks.filter((t) => isPublicSport(t.sport)) };
 
   // Every upsert below only writes when something actually changed: SQPC re-sends the same matches, teams and
   // predictions every hour, and on D1's free plan each rewritten row counts toward the 100k writes/day limit.

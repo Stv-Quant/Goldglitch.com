@@ -51,10 +51,10 @@ def texts() -> dict:
     """Profile texts written by the Copywriter (Haiku 5.5). Falls back to vetted defaults."""
     from goldglitch_social_agents import BANNED, BRAND
     default = {
-        "ig_bio": "📊 Probabilidades de cada partido, calculadas por un modelo\n✅ Historial público: aciertos y fallos\n⚽ Fútbol · NBA · NHL · eSports · +18\n👇 Estadísticas gratis",
+        "ig_bio": "📊 Probabilidades de cada partido, calculadas por un modelo\n✅ Historial público: aciertos y fallos\n⚽ Fútbol · NBA · NHL · +18\n👇 Estadísticas gratis",
         "fb_bio": "Probabilidades de cada partido con datos, no fijas. Historial público de aciertos y fallos. +18",
         "fb_descripcion": ("Goldglitch Stats es una plataforma colombiana de estadística deportiva. Un modelo calcula la "
-                           "probabilidad de cada partido de fútbol, NBA, NHL y eSports: ganador, goles, córners, tarjetas y "
+                           "probabilidad de cada partido de fútbol, NBA y NHL: ganador, goles, córners, tarjetas y "
                            "jugadores. Publicamos un historial público con aciertos y fallos. Es estadística, no apuestas. +18."),
         "tt_nombre": "EGG · Goldglitch Stats",
         "tt_bio": "Probabilidades de cada partido con datos. Historial público. +18",
