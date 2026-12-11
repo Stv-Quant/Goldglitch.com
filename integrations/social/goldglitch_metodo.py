@@ -100,8 +100,39 @@ GANCHOS: dict[str, dict] = {
                 "ejemplo": "Adiviná cuántos partidos lleva Millonarios sin perder en El Campín: ¿cinco, diez o quince?"},
     "cuenta_atras": {"formula": "Tres datos de [tema]; el último es el que nadie recuerda",
                      "ejemplo": "Tres datos del Nacional–América; el último nadie lo recuerda."},
+    # reward hooks: the viewer feels he WINS something by staying (status: being the one who knows). Never money.
+    "experto": {"formula": "Si sabés esto, sos un experto (de verdad) en [club / liga / jugador] — y el dato",
+                "ejemplo": "Si sabés esto, sos experto en la Champions: ¿quién es el único que…?"},
+    "seguro_no": {"formula": "Seguro no sabías esto de [nombre famoso] (nunca 'apuesto que': es lenguaje de apuestas)",
+                  "ejemplo": "Seguro no sabías esto de Lamine Yamal."},
+    "reto": {"formula": "Te reto: [pregunta concreta]. Respondé en comentarios ANTES de que lo diga",
+             "ejemplo": "Te reto: ¿cuál de estos tres equipos marcó más de cabeza este año? Respondé antes del final."},
+    "casi_nadie": {"formula": "Casi nadie sabe esto de [tema] — ¿vos sí? (sin inventar porcentajes de hinchas)",
+                   "ejemplo": "Casi ningún hincha de Nacional sabe esto. ¿Vos sí?"},
+    "hasta_el_final": {"formula": "Quedate hasta el final: el último dato te va a hacer ganar la próxima discusión",
+                       "ejemplo": "Quedate hasta el final: el último dato te gana cualquier discusión del clásico."},
 }
-PRIOR_GANCHO = {"sabias_que": (3, 2), "antes_de": (3, 2), "esto_o_aquello": (3, 2)}
+PRIOR_GANCHO = {"sabias_que": (3, 2), "antes_de": (3, 2), "esto_o_aquello": (3, 2), "experto": (3, 2),
+                "seguro_no": (3, 2), "reto": (3, 2), "casi_nadie": (3, 2), "hasta_el_final": (3, 2)}
+
+# How the piece ENDS (third dimension): the call to action, built on the viewer's own incentive, also measured.
+CIERRES: dict[str, dict] = {
+    "comentar": {"regla": "Cierra con una pregunta de opinión que se responde en una palabra o un nombre ('¿Quién fue el "
+                          "mejor? Te leo') y pide la respuesta en comentarios.",
+                 "ejemplo": "¿Fue justo el resultado? Una palabra en comentarios."},
+    "compartir": {"regla": "Cierra invitando a mandarlo a alguien CONCRETO que gana o pierde la discusión con el dato "
+                           "('mandáselo al amigo que dice que…').",
+                  "ejemplo": "Mandáselo al que dice que el Madrid siempre remonta."},
+    "seguir": {"regla": "Cierra diciendo qué gana el que sigue la cuenta, sin prometer un video concreto que quizá no salga "
+                        "('Todos los días un dato así. Seguinos y ganás todas las discusiones').",
+               "ejemplo": "Un dato así cada día. Seguinos y la próxima discusión la ganás vos."},
+    "guardar": {"regla": "Cierra pidiendo guardarlo para usarlo después ('Guardalo para el próximo partido / para el "
+                         "grupo de WhatsApp'): el dato tiene que servir en una situación concreta.",
+                "ejemplo": "Guardalo para cuando arranque el clásico."},
+    "respuesta": {"regla": "Si el video abrió con una pregunta o un reto, el cierre revela la respuesta y pregunta "
+                           "'¿Acertaste? Contame' (el que acertó comenta para presumir).",
+                  "ejemplo": "Era el Tolima. ¿Acertaste? Contame en comentarios."},
+}
 
 ANTI = ("REGLAS DEL MÉTODO (mandan sobre cualquier fórmula de gancho): 1) el gancho NUNCA es el modelo ('el modelo "
         "acertó', 'cómo leer un 93%'): el modelo es la fuente del dato y se nombra dentro del video, no en el gancho; "
@@ -246,6 +277,32 @@ def _arm_c(st: dict, red: str, k: str) -> list[float]:
 NET_REEL_TYPES = ("reel", "picks_dia", "resultados", "nba", "meme", "sabias_que", "noticia", "historia")
 
 
+def _arm_x(st: dict, red: str, k: str) -> list[float]:
+    b = st.setdefault("cierres", {}).setdefault(red, {})
+    if k not in b:
+        b[k] = [2, 2]
+    return b[k]
+
+
+def cierre_para(post: dict, rng: random.Random | None = None) -> str:
+    """Thompson sampling over the closing calls to action. A question or a challenge in the hook asks for its answer."""
+    if post.get("cierre") in CIERRES:
+        return post["cierre"]
+    if post.get("gancho") in ("reto", "adivina", "esto_o_aquello") and (rng or random).random() < 0.6:
+        return "respuesta"
+    rng = rng or random.Random()
+    nets = [n for n in (post.get("redes") or NETS) if n in NETS] or list(NETS)
+    st = _load()
+    best, top = "comentar", -1.0
+    for k in CIERRES:
+        a = sum(_arm_x(st, n, k)[0] for n in nets)
+        b = sum(_arm_x(st, n, k)[1] for n in nets)
+        d = rng.betavariate(max(a, .1), max(b, .1))
+        if d > top:
+            best, top = k, d
+    return best
+
+
 def gancho_para(post: dict) -> str:
     return post["gancho"] if post.get("gancho") in GANCHOS else elegir_gancho(post.get("redes") or list(NETS))
 
@@ -261,7 +318,7 @@ def fija(post: dict) -> str | None:
     return None
 
 
-def instruccion(palanca: str | None, gancho: str | None = None) -> str:
+def instruccion(palanca: str | None, gancho: str | None = None, cierre: str | None = None) -> str:
     p = PALANCAS.get(palanca or "")
     g = GANCHOS.get(gancho or "")
     out = []
@@ -271,6 +328,13 @@ def instruccion(palanca: str | None, gancho: str | None = None) -> str:
     if g:
         out.append(f"FÓRMULA DEL GANCHO (la primera frase de la voz, el reel_hook y el cover_title siguen esta fórmula; "
                    f"también se mide): {g['formula']}. Ejemplo del tono, no lo copies: \"{g['ejemplo']}\"")
+    c = CIERRES.get(cierre or "")
+    if c:
+        out.append(f"CIERRE DE ESTA PIEZA (la última frase de la voz y la última línea de cada texto; se mide): "
+                   f"{c['regla']} Ejemplo del tono: \"{c['ejemplo']}\"")
+    out.append("RECOMPENSA: el espectador siente que GANA algo por quedarse — un dato para presumir, ser 'experto', ganar "
+               "la próxima discusión, la respuesta del reto. Nunca dinero, premios ni lenguaje de apuestas ('apuesto', "
+               "'fija', 'cuota').")
     out.append(ANTI)
     return "\n".join(out)
 
@@ -305,6 +369,7 @@ def registrar(post: dict, textos: dict, palanca: str | None = None, now: datetim
                                         "redes": [n for n in (post.get("redes") or NETS) if n in NETS],
                                         "palanca": pal, "gancho": gancho or post.get("gancho") or textos.get("gancho"),
                                         "cebo": bool(post.get("cebo")),
+                                        "cierre": post.get("cierre") or textos.get("cierre"),
                                         "formato": post.get("type"), "firmas": firmas[:8]})
     st["piezas"] = st["piezas"][-400:]
     _save(st)
@@ -392,6 +457,9 @@ def actualizar(log=None) -> int:
             if p.get("gancho") in GANCHOS:
                 ga = _arm_g(st, n, p["gancho"])
                 ga[0 if win else 1] += 1
+            if p.get("cierre") in CIERRES:
+                xa = _arm_x(st, n, p["cierre"])
+                xa[0 if win else 1] += 1
             if "cebo" in p:
                 ca = _arm_c(st, n, "con" if p["cebo"] else "sin")
                 ca[0 if win else 1] += 1
@@ -434,7 +502,9 @@ def informe() -> dict:
                          "medidas": sum(1 for r in res if r.get("red") == n and r.get("gancho") == g)})
         gout[n] = sorted(rows, key=lambda r: -r["tasa_estimada"])
     cout = {n: {k: round(_arm_c(st, n, k)[0] / sum(_arm_c(st, n, k)), 2) for k in ("con", "sin")} for n in NETS}
-    return {"palancas": out, "ganchos": gout, "cebo": cout, "piezas_registradas": len(st.get("piezas") or []),
+    xout = {n: sorted(({"cierre": k, "tasa_estimada": round(_arm_x(st, n, k)[0] / sum(_arm_x(st, n, k)), 2)}
+                       for k in CIERRES), key=lambda r: -r["tasa_estimada"]) for n in NETS}
+    return {"palancas": out, "ganchos": gout, "cierres": xout, "cebo": cout, "piezas_registradas": len(st.get("piezas") or []),
             "actualizado": st.get("actualizado"),
             "como_leerlo": "tasa_estimada = probabilidad de superar la mediana reciente de vistas de esa red. Con menos "
                            "de 10 medidas por palanca, es una pista, no una conclusión."}

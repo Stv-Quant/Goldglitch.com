@@ -157,11 +157,11 @@ SAFE_RULE = (" REGLA TIKTOK (su política prohíbe promover apuestas): habla com
              "'probabilidad', 'el modelo dice', '¿se cumple o no?'. Nada que invite a apostar.")
 
 
-def _metodo(palanca: str | None, gancho: str | None = None) -> str:
+def _metodo(palanca: str | None, gancho: str | None = None, cierre: str | None = None) -> str:
     """The EGG method's lever and hook formula for this piece (goldglitch_metodo); empty if the module is missing."""
     try:
         import goldglitch_metodo as M
-        return M.instruccion(palanca, gancho)
+        return M.instruccion(palanca, gancho, cierre)
     except Exception:
         return ""
 
@@ -263,7 +263,7 @@ reglas. Conceptos ya usados (no repitas ni te parezcas): {json.dumps(recent, ens
 Tipo: {post['type']} — {POST_TYPES[post['type']]}
 Ángulo: {post.get('angle')}  Tema: {post.get('topic') or '—'}
 Gancho pedido por el comité de crecimiento: {post.get('hook') or '—'}
-{_metodo(post.get('palanca'), post.get('gancho'))}
+{_metodo(post.get('palanca'), post.get('gancho'), post.get('cierre'))}
 Llamado a la acción pedido por el comité: {post.get('cta') or 'registrarse gratis (sin pagar nada) para recibir alertas y ver las estadísticas a detalle'}
 Red de destino: {red_destino(post)}
 Dato ancla (pick de 85%+ de hoy): {json.dumps(data.get('pick_ancla'), ensure_ascii=False) if data.get('pick_ancla') else 'no hay'}
