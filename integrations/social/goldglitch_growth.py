@@ -846,9 +846,9 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
                "educativo": ["facebook"], "mito_dato": ["instagram"], "pregunta": ["instagram"], "picks_dia": ["instagram"]}
 
 
-MIN_PER_NET = {"tiktok": 3, "instagram": 1, "facebook": 7, "youtube": 3}   # Facebook: the push (Dec 2026)   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
+MIN_PER_NET = {"tiktok": 4, "instagram": 3, "facebook": 7, "youtube": 4}   # more presence (Dec 11 2026)   # Facebook: the push (Dec 2026)   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
 MAX_PER_NET = dict(MIN_PER_NET)
-FILL_V = 6              # bump when the daily minimums change: today's plan is re-balanced right away
+FILL_V = 7              # bump when the daily minimums change: today's plan is re-balanced right away
 
 
 def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:

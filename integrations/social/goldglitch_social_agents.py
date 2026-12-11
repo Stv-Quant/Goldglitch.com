@@ -293,7 +293,7 @@ Entrega:
 - fb: texto para Facebook (máx. 700 caracteres, incluye https://easygoldglitch.com).
 - tiktok: texto para TikTok (máx. 220 caracteres): primera línea BUSCABLE y natural (equipos/competición + lo que
   la gente quiere saber: "quién gana", "estadísticas", "cuántos goles"), luego el remate y una pregunta corta.
-- hashtags: 8 a 12 hashtags sin '#', ORDENADOS del más específico al más general: primero los equipos y la
+- hashtags: 15 a 20 hashtags sin '#', ORDENADOS del más específico al más general: primero los equipos y la
   competición del dato (realmadrid, psv, championsleague), luego el tema (estadisticasdefutbol, datosdefutbol), al final
   1 general (futbol). PROHIBIDOS los de relleno: fyp, parati, viral, foryou, trending, explore. Nada de apuestas.
   (Cada red usa solo los primeros: TikTok 5, Instagram 8, YouTube 3, Facebook 2.)
@@ -574,7 +574,7 @@ Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}
         return {"cover_title": "¿Qué es un 80%?", "cover_subtitle": "Probabilidad, no certeza.",
                 "edu_title": "Un 80% no es una garantía", "edu_body": "De cada 10 veces, unas 8 sale.\nY unas 2 no.\nPor eso se mide con muchos partidos.\nNo con uno.",
                 "ig": body, "fb": body.replace("en el enlace de la bio", "en https://easygoldglitch.com"),
-                "tiktok": "¿Qué significa 80%? Probabilidad, no certeza.", "hashtags": tags}
+                "tiktok": "¿Qué significa 90%? Probabilidad, no certeza.", "hashtags": tags}
 
     # ------------------------------------------------------------ Community manager
     def moderate(self, comments: list[dict]) -> list[dict]:

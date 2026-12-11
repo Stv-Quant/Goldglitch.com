@@ -389,7 +389,23 @@ def story_of(post: dict, piece: dict, tag: str) -> str | None:
 
 def build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: set[str] | None = None,
           st: dict | None = None) -> dict:
-    piece = _build(post, facts, ag, now, tag, shown, st)
+    try:                                  # the cebo: an unrelated satisfying 3D opener that cuts into our hook
+        import goldglitch_cebo as C
+        import goldglitch_metodo as M
+        post = {**post, "cebo": post.get("cebo") if "cebo" in post else M.cebo_para(post)}
+        C.activar(post["cebo"])
+        if C.ACTIVE:
+            log("  método: con cebo de apertura")
+    except Exception as e:
+        log(f"  cebo: no disponible ({e})")
+    try:
+        piece = _build(post, facts, ag, now, tag, shown, st)
+    finally:
+        try:
+            import goldglitch_cebo as C
+            C.activar(False)
+        except Exception:
+            pass
     piece["story"] = story_of(post, piece, tag)
     try:                                  # the method: log the piece with its lever so its metrics can teach the bandit
         import goldglitch_metodo as M
@@ -929,7 +945,11 @@ class SkipPiece(RuntimeError):
 MARKET_TAGS = {"MX": ["ligamx", "futbolmexicano"], "US": ["futbolhispano", "mls"], "AR": ["futbolargentino", "ligaprofesional"],
                "ES": ["laliga", "futbolespañol"], "CL": ["futbolchileno"], "PE": ["futbolperuano", "liga1"],
                "CO": ["futbolcolombiano", "ligacolombiana"], "LATAM": ["futbollatino", "futbolsudamericano"]}
-DEFAULT_TAGS = ["futbol", "estadisticasdefutbol", "datosdefutbol", "futbollatino", "analisisdefutbol"]
+DEFAULT_TAGS = ["futbol", "estadisticasdefutbol", "datosdefutbol", "futbollatino", "analisisdefutbol", "futbolcolombiano",
+                "ligacolombiana", "championsleague", "futbolinternacional", "datoscuriosos", "futboltotal", "hinchas",
+                "futbolsudamericano", "sabiasque", "deportes"]
+TAGS_N = {"ig": min(IG_HASHTAGS, int(os.environ.get("REDES_TAGS_IG", "15"))), "tiktok": int(os.environ.get("REDES_TAGS_TT", "8")),
+          "fb": int(os.environ.get("REDES_TAGS_FB", "5")), "yt": min(15, int(os.environ.get("REDES_TAGS_YT", "6")))}
 SPAM_TAGS = re.compile(r"^(fyp|foryou|foryoupage|parati|paratii|viral|viralvideo|trending|xyzbca|explore|explorepage|tiktok|"
                        r"reels|reel|instagood|followme|follow|like4like|likeforlike|goldglitchstats)$", re.I)
 SITE_REF = {"tiktok": "tt", "instagram": "ig", "facebook": "fb", "youtube": "yt"}
@@ -997,7 +1017,7 @@ def caption(tx: dict, key: str) -> str:
     if key == "tiktok" and TIKTOK_SAFE:                   # no site, no sign-up, nothing that reads as betting
         body = tiktok_clean(body) or "Datos de fútbol"
         return f"{body}\n\n{TT_SAFE_SIGN[h % len(TT_SAFE_SIGN)]}\n\n" + " ".join(
-            "#" + t for t in [t for t in tags if not re.search(r"pron|pick|apuest|bet|cuota|tip", t, re.I)][:5])
+            "#" + t for t in [t for t in tags if not re.search(r"pron|pick|apuest|bet|cuota|tip", t, re.I)][:TAGS_N["tiktok"]])
     if not re.search(r"gratis|gratuit", body, re.I):      # always invite to sign up, in a rotating line
         pool = SIGNATURES.get(key, SIGNATURES["ig"])
         body += "\n\n" + pool[h % len(pool)]
@@ -1007,8 +1027,8 @@ def caption(tx: dict, key: str) -> str:
         body, tags = safe_text(body), safe_tags(tags)
     if key == "yt":       # YouTube: the first 3 hashtags show above the title; more than 15 and it ignores them all
         tags = ["Shorts"] + [t for t in tags if t.lower() != "shorts"]
-    # few, specific tags read as a person and rank better than walls of generic ones
-    n = {"ig": max(3, min(IG_HASHTAGS, 8)), "tiktok": 5, "fb": 2, "yt": 3}.get(key, 5)
+    # more reach (Dec 2026): specific first, then mid-size, then broad; never the spam ones (#fyp, #viral…)
+    n = TAGS_N.get(key, 8)
     return f"{body}\n\n{' '.join('#' + h for h in tags[:n])}".strip()
 
 

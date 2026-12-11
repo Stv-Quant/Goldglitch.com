@@ -221,6 +221,31 @@ def elegir_gancho(redes: list[str] | str, rng: random.Random | None = None) -> s
     return best
 
 
+def cebo_para(post: dict, rng: random.Random | None = None) -> bool:
+    """Whether this reel opens with the cebo (goldglitch_cebo): Thompson sampling between 'con' and 'sin' per network."""
+    if post.get("type") not in ("reel", None) and post.get("type") not in NET_REEL_TYPES:
+        return False
+    rng = rng or random.Random()
+    nets = [n for n in (post.get("redes") or NETS) if n in NETS] or list(NETS)
+    st = _load()
+    draw = {}
+    for k in ("con", "sin"):
+        a = sum(_arm_c(st, n, k)[0] for n in nets)
+        b = sum(_arm_c(st, n, k)[1] for n in nets)
+        draw[k] = rng.betavariate(max(a, .1), max(b, .1))
+    return draw["con"] > draw["sin"]
+
+
+def _arm_c(st: dict, red: str, k: str) -> list[float]:
+    b = st.setdefault("cebo", {}).setdefault(red, {})
+    if k not in b:
+        b[k] = [3, 2] if k == "con" else [2, 2]      # the owner asked for it: starts slightly ahead
+    return b[k]
+
+
+NET_REEL_TYPES = ("reel", "picks_dia", "resultados", "nba", "meme", "sabias_que", "noticia", "historia")
+
+
 def gancho_para(post: dict) -> str:
     return post["gancho"] if post.get("gancho") in GANCHOS else elegir_gancho(post.get("redes") or list(NETS))
 
@@ -279,6 +304,7 @@ def registrar(post: dict, textos: dict, palanca: str | None = None, now: datetim
     st.setdefault("piezas", []).append({"id": pid, "en": now.isoformat(timespec="minutes"),
                                         "redes": [n for n in (post.get("redes") or NETS) if n in NETS],
                                         "palanca": pal, "gancho": gancho or post.get("gancho") or textos.get("gancho"),
+                                        "cebo": bool(post.get("cebo")),
                                         "formato": post.get("type"), "firmas": firmas[:8]})
     st["piezas"] = st["piezas"][-400:]
     _save(st)
@@ -366,6 +392,9 @@ def actualizar(log=None) -> int:
             if p.get("gancho") in GANCHOS:
                 ga = _arm_g(st, n, p["gancho"])
                 ga[0 if win else 1] += 1
+            if "cebo" in p:
+                ca = _arm_c(st, n, "con" if p["cebo"] else "sin")
+                ca[0 if win else 1] += 1
             done.add(key)
             counted += 1
             st.setdefault("resultados", []).append({"pieza": p["id"], "red": n, "palanca": p["palanca"],
@@ -404,7 +433,8 @@ def informe() -> dict:
             rows.append({"gancho": g, "tasa_estimada": round(a / (a + b), 2),
                          "medidas": sum(1 for r in res if r.get("red") == n and r.get("gancho") == g)})
         gout[n] = sorted(rows, key=lambda r: -r["tasa_estimada"])
-    return {"palancas": out, "ganchos": gout, "piezas_registradas": len(st.get("piezas") or []),
+    cout = {n: {k: round(_arm_c(st, n, k)[0] / sum(_arm_c(st, n, k)), 2) for k in ("con", "sin")} for n in NETS}
+    return {"palancas": out, "ganchos": gout, "cebo": cout, "piezas_registradas": len(st.get("piezas") or []),
             "actualizado": st.get("actualizado"),
             "como_leerlo": "tasa_estimada = probabilidad de superar la mediana reciente de vistas de esa red. Con menos "
                            "de 10 medidas por palanca, es una pista, no una conclusión."}
