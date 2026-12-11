@@ -1326,6 +1326,19 @@ def R_SCALE() -> float:
 
 
 def reel_video(frames: list[tuple[str, float, str]], name: str) -> str:
+    """The reel, with the cebo (1.5 s of an unrelated satisfying 3D clip that cuts hard into our hook) in front when
+    the method chose one for this piece (goldglitch_cebo)."""
+    path = _reel_video_core(frames, name)
+    try:
+        import goldglitch_cebo as C
+        if C.ACTIVE and path and os.path.exists(path):
+            path = C.prepend(path, name)
+    except Exception as e:
+        print(f"  cebo omitido ({e})")
+    return path
+
+
+def _reel_video_core(frames: list[tuple[str, float, str]], name: str) -> str:
     """Scenes with punch-in zooms, wobble, RGB-split glitches and a moving gold light, joined with varied quick
     transitions, over an original beat. 2160×3840 (4K) with REDES_ESCALA=2 (default), 30 fps, H.264 + AAC."""
     frames = [tuple(fr) + ("",) * (4 - len(fr)) for fr in frames]
