@@ -12,7 +12,8 @@ Archivos:
 
 Uso desde el pipeline:
   M.elegir_para(post, texto)   → nombre de la palanca (y deja constancia del porqué)
-  M.instruccion(palanca)       → bloque de texto que se le da al redactor
+  M.gancho_para(post)          → fórmula del gancho (sabías que, antes de…, ¿esto o aquello?…), también con bandido
+  M.instruccion(palanca, g)    → bloque de texto que se le da al redactor
   M.registrar(post, textos)    → guarda la pieza publicada con su palanca para medirla después
   M.actualizar()               → cruza piezas con métricas y actualiza los brazos (idempotente)
   M.informe()                  → resumen por red para el comité y para las personas
@@ -79,6 +80,28 @@ PALANCAS: dict[str, dict] = {
                  "('mandáselo al que dice que…').",
     },
 }
+
+# How the first sentence is built (a second dimension of the experiment: the lever is WHAT pulls, the hook formula is
+# HOW the first two seconds say it). The owner asked for the first three explicitly.
+GANCHOS: dict[str, dict] = {
+    "sabias_que": {"formula": "¿Sabías que…? + el dato raro en la misma frase",
+                   "ejemplo": "¿Sabías que [equipo] lleva [N] partidos seguidos marcando de local?"},
+    "antes_de": {"formula": "Antes de [ver el partido / opinar de X / defender a tu equipo] tenés que saber esto",
+                 "ejemplo": "Antes de ver el clásico paisa de esta noche, tenés que saber esto."},
+    "esto_o_aquello": {"formula": "¿Qué es mejor: X o Y? (dos opciones concretas; el dato desempata al FINAL)",
+                       "ejemplo": "¿Qué pesa más en Champions: jugar de local o tener a Mbappé?"},
+    "nadie_cuenta": {"formula": "Lo que nadie te está contando de [noticia del día]",
+                     "ejemplo": "Lo que nadie te está contando de la lesión de Yamal."},
+    "numero_solo": {"formula": "El número solo, dicho como la gente, y una pausa: 'Ocho de cada cien.'",
+                    "ejemplo": "Ocho de cada cien. Eso era lo que tenía el Slavia. Y ganó."},
+    "mito": {"formula": "Todo el mundo dice X. Los datos dicen otra cosa.",
+             "ejemplo": "Todo el mundo dice que el Madrid remonta siempre. Los datos dicen otra cosa."},
+    "adivina": {"formula": "Adiviná: [pregunta con tres opciones]; la respuesta al final",
+                "ejemplo": "Adiviná cuántos partidos lleva Millonarios sin perder en El Campín: ¿cinco, diez o quince?"},
+    "cuenta_atras": {"formula": "Tres datos de [tema]; el último es el que nadie recuerda",
+                     "ejemplo": "Tres datos del Nacional–América; el último nadie lo recuerda."},
+}
+PRIOR_GANCHO = {"sabias_que": (3, 2), "antes_de": (3, 2), "esto_o_aquello": (3, 2)}
 
 ANTI = ("REGLAS DEL MÉTODO (mandan sobre cualquier fórmula de gancho): 1) el gancho NUNCA es el modelo ('el modelo "
         "acertó', 'cómo leer un 93%'): el modelo es la fuente del dato y se nombra dentro del video, no en el gancho; "
@@ -176,6 +199,32 @@ def elegir_para(post: dict, texto: str, formato: str | None = None, sugerida: st
     return elegir(post.get("redes") or list(NETS), factibles(texto, formato or post.get("type") or "reel", sugerida))
 
 
+def _arm_g(st: dict, red: str, g: str) -> list[float]:
+    b = st.setdefault("ganchos", {}).setdefault(red, {})
+    if g not in b:
+        b[g] = list(PRIOR_GANCHO.get(g) or (2, 2))
+    return b[g]
+
+
+def elegir_gancho(redes: list[str] | str, rng: random.Random | None = None) -> str:
+    """Thompson sampling over the hook formulas, same rule as the levers."""
+    rng = rng or random.Random()
+    nets = [n for n in ([redes] if isinstance(redes, str) else (redes or [])) if n in NETS] or list(NETS)
+    st = _load()
+    best, top = "sabias_que", -1.0
+    for g in GANCHOS:
+        a = sum(_arm_g(st, n, g)[0] for n in nets)
+        b = sum(_arm_g(st, n, g)[1] for n in nets)
+        d = rng.betavariate(max(a, 0.1), max(b, 0.1))
+        if d > top:
+            best, top = g, d
+    return best
+
+
+def gancho_para(post: dict) -> str:
+    return post["gancho"] if post.get("gancho") in GANCHOS else elegir_gancho(post.get("redes") or list(NETS))
+
+
 def fija(post: dict) -> str | None:
     """Formats whose structure already is a lever (they are measured, not chosen)."""
     ob = str(post.get("obligatorio") or "")
@@ -187,12 +236,18 @@ def fija(post: dict) -> str | None:
     return None
 
 
-def instruccion(palanca: str | None) -> str:
+def instruccion(palanca: str | None, gancho: str | None = None) -> str:
     p = PALANCAS.get(palanca or "")
-    if not p:
-        return ANTI
-    return (f"PALANCA DE ESTA PIEZA (método EGG; la eligió el experimento y se mide después, así que respétala): "
-            f"{palanca.upper()} — {p['regla']}\n{ANTI}")
+    g = GANCHOS.get(gancho or "")
+    out = []
+    if p:
+        out.append(f"PALANCA DE ESTA PIEZA (método EGG; la eligió el experimento y se mide después, así que respétala): "
+                   f"{palanca.upper()} — {p['regla']}")
+    if g:
+        out.append(f"FÓRMULA DEL GANCHO (la primera frase de la voz, el reel_hook y el cover_title siguen esta fórmula; "
+                   f"también se mide): {g['formula']}. Ejemplo del tono, no lo copies: \"{g['ejemplo']}\"")
+    out.append(ANTI)
+    return "\n".join(out)
 
 
 # ---------------------------------------------------------------------------------------------------- logging
@@ -202,7 +257,8 @@ def _norm(s: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9ñ]+", " ", s).split())
 
 
-def registrar(post: dict, textos: dict, palanca: str | None = None, now: datetime | None = None) -> None:
+def registrar(post: dict, textos: dict, palanca: str | None = None, now: datetime | None = None,
+              gancho: str | None = None) -> None:
     pal = palanca or post.get("palanca") or fija(post)
     if pal not in PALANCAS:
         return
@@ -222,7 +278,8 @@ def registrar(post: dict, textos: dict, palanca: str | None = None, now: datetim
     pid = f"{now.strftime('%Y%m%d%H%M%S')}-{len(st.get('piezas') or [])}"
     st.setdefault("piezas", []).append({"id": pid, "en": now.isoformat(timespec="minutes"),
                                         "redes": [n for n in (post.get("redes") or NETS) if n in NETS],
-                                        "palanca": pal, "formato": post.get("type"), "firmas": firmas[:8]})
+                                        "palanca": pal, "gancho": gancho or post.get("gancho") or textos.get("gancho"),
+                                        "formato": post.get("type"), "firmas": firmas[:8]})
     st["piezas"] = st["piezas"][-400:]
     _save(st)
 
@@ -306,9 +363,13 @@ def actualizar(log=None) -> int:
                 continue
             arm = _arm(st, n, p["palanca"])
             arm[0 if win else 1] += 1
+            if p.get("gancho") in GANCHOS:
+                ga = _arm_g(st, n, p["gancho"])
+                ga[0 if win else 1] += 1
             done.add(key)
             counted += 1
             st.setdefault("resultados", []).append({"pieza": p["id"], "red": n, "palanca": p["palanca"],
+                                                     "gancho": p.get("gancho"),
                                                      "vistas": r.get("vistas"), "likes": r.get("likes"),
                                                      "umbral": th.get("vistas"), "gano": win, "leido": r.get("leido")})
     if counted:
@@ -335,7 +396,15 @@ def informe() -> dict:
             rows.append({"palanca": pal, "tasa_estimada": round(a / (a + b), 2), "medidas": medidas,
                          "ganadas": int(a - pa)})
         out[n] = sorted(rows, key=lambda r: -r["tasa_estimada"])
-    return {"palancas": out, "piezas_registradas": len(st.get("piezas") or []),
+    gout = {}
+    for n in NETS:
+        rows = []
+        for g in GANCHOS:
+            a, b = _arm_g(st, n, g)
+            rows.append({"gancho": g, "tasa_estimada": round(a / (a + b), 2),
+                         "medidas": sum(1 for r in res if r.get("red") == n and r.get("gancho") == g)})
+        gout[n] = sorted(rows, key=lambda r: -r["tasa_estimada"])
+    return {"palancas": out, "ganchos": gout, "piezas_registradas": len(st.get("piezas") or []),
             "actualizado": st.get("actualizado"),
             "como_leerlo": "tasa_estimada = probabilidad de superar la mediana reciente de vistas de esa red. Con menos "
                            "de 10 medidas por palanca, es una pista, no una conclusión."}
@@ -351,6 +420,10 @@ def _probar() -> None:
     picks = [elegir(["tiktok"], list(PALANCAS), rng) for _ in range(400)]
     assert len(set(picks)) >= 5, "Thompson sampling should still explore"
     print("ok:", {p: picks.count(p) for p in PALANCAS})
+    gs = [elegir_gancho(["tiktok"], rng) for _ in range(400)]
+    assert len(set(gs)) >= 5
+    assert "FÓRMULA DEL GANCHO" in instruccion("estrella", "antes_de")
+    print("ganchos:", {g: gs.count(g) for g in GANCHOS})
 
 
 if __name__ == "__main__":

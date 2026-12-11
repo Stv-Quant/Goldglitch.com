@@ -261,6 +261,9 @@ Cómo investigas:
    concreta que el video responde), "suspenso" (datos de menor a mayor, el más fuerte al final) o "municion" (un dato
    raro que el hincha repite en el grupo). En nuestros datos lo que más vistas trajo fue noticia + estrella o club;
    lo que menos, hablar del modelo: el modelo nunca es la historia, es la fuente del dato.
+9. FÓRMULAS DE GANCHO: los "ganchos" que propongas usan fórmulas distintas entre sí, por ejemplo "¿Sabías que…?",
+   "Antes de ver X, tenés que saber esto", "¿Qué es mejor: X o Y?", "Lo que nadie te está contando de…",
+   "Todo el mundo dice X. Los datos dicen otra cosa." o "Adiviná: …".
 
 FECHAS (obligatorio): cada historia es de HOY o de AYER, o es un partido/evento de hoy o mañana. Confirma en la web la
 fecha exacta del hecho (cuándo se jugó el partido, cuándo salió la noticia) y ponla en "fecha_del_hecho". Un partido que

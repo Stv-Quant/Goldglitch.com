@@ -393,7 +393,8 @@ def build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: s
     piece["story"] = story_of(post, piece, tag)
     try:                                  # the method: log the piece with its lever so its metrics can teach the bandit
         import goldglitch_metodo as M
-        M.registrar(post, piece.get("texts") or {}, (piece.get("texts") or {}).get("palanca"), now)
+        M.registrar(post, piece.get("texts") or {}, (piece.get("texts") or {}).get("palanca"), now,
+                    (piece.get("texts") or {}).get("gancho"))
     except Exception as e:
         log(f"  método: no se pudo registrar ({e})")
     return piece
@@ -677,12 +678,15 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
                                               (hist or {}).get("debate"), (hist or {}).get("dato"),
                                               json.dumps(data.get("pick_ancla") or {}, ensure_ascii=False)))
         post = {**post, "palanca": M.elegir_para(post, _txt, t, (hist or {}).get("palanca"))}
-        log(f"  método: palanca '{post['palanca']}'")
+        post["gancho"] = M.gancho_para(post)
+        log(f"  método: palanca '{post['palanca']}', gancho '{post['gancho']}'")
     except Exception as e:
         log(f"  método: sin palanca ({e})")
     tx = ag.write(post, data)
     if post.get("palanca"):
         tx["palanca"] = post["palanca"]
+    if post.get("gancho"):
+        tx["gancho"] = post["gancho"]
     if t not in ("picks_dia", "resultados", "nba"):     # picks/results come from our own feed with real dates
         published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
             + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
@@ -760,7 +764,7 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
             [V.cta(w, h)] if h > 1400 else [])
 
     feed = R.render(slides(1080, 1350), 1080, 1350, f"{tag}_feed")
-    if feed and os.environ.get("REDES_IMG_ARTE", "1") != "0":     # the cover in one of the 23 animation art styles
+    if feed and os.environ.get("REDES_IMG_ARTE", "0") != "0":     # the cover in one of the 23 animation art styles
         try:
             import goldglitch_arte as AR
             est = AR.estilo_para(tag, (st or {}).get("img_estilos") if isinstance(st, dict) else None)

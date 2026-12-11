@@ -157,11 +157,11 @@ SAFE_RULE = (" REGLA TIKTOK (su política prohíbe promover apuestas): habla com
              "'probabilidad', 'el modelo dice', '¿se cumple o no?'. Nada que invite a apostar.")
 
 
-def _metodo(palanca: str | None) -> str:
-    """The EGG method's lever for this piece (goldglitch_metodo); empty if the module is missing."""
+def _metodo(palanca: str | None, gancho: str | None = None) -> str:
+    """The EGG method's lever and hook formula for this piece (goldglitch_metodo); empty if the module is missing."""
     try:
         import goldglitch_metodo as M
-        return M.instruccion(palanca)
+        return M.instruccion(palanca, gancho)
     except Exception:
         return ""
 
@@ -263,7 +263,7 @@ reglas. Conceptos ya usados (no repitas ni te parezcas): {json.dumps(recent, ens
 Tipo: {post['type']} — {POST_TYPES[post['type']]}
 Ángulo: {post.get('angle')}  Tema: {post.get('topic') or '—'}
 Gancho pedido por el comité de crecimiento: {post.get('hook') or '—'}
-{_metodo(post.get('palanca'))}
+{_metodo(post.get('palanca'), post.get('gancho'))}
 Llamado a la acción pedido por el comité: {post.get('cta') or 'registrarse gratis (sin pagar nada) para recibir alertas y ver las estadísticas a detalle'}
 Red de destino: {red_destino(post)}
 Dato ancla (pick de 85%+ de hoy): {json.dumps(data.get('pick_ancla'), ensure_ascii=False) if data.get('pick_ancla') else 'no hay'}
@@ -331,7 +331,8 @@ HOOKS (el gancho decide todo en el primer segundo y medio; es lo más importante
   es público (aciertos y fallos); EGG es GRATIS: solo te registrás para recibir las alertas y ver las estadísticas a
   detalle, no cobramos nada; el enlace está en el primer comentario (en Facebook: 'en la página').
 VOZ DEL VIDEO (todo lo que empieza por voz_ y cada "voz" de las escenas): habla un hincha colombiano que sabe de datos y
-  le está contando algo a un amigo, no un locutor leyendo un boletín. Cómo suena humano:
+  le está contando algo a un amigo, no un locutor leyendo un boletín. La marca, cuando se nombra en voz, se dice
+  COMPLETA: "Easy Gold Glitch" (nunca "EGG" ni las letras). Cómo suena humano:
   - Ritmo variado: una frase corta, otra más larga; preguntas de verdad al que mira ("¿vos qué decís?", "¿sí ves?").
   - Conectores de conversación, uno por frase como mucho y sin repetir en la pieza: "mirá", "ojo", "o sea", "y ahí
     está lo bueno", "pa' que te ubiqués", "la verdad". Un giro paisa o valluno suelto ("ve", "ombe", "parce", "qué nota")
@@ -541,7 +542,7 @@ Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}
             return {"cover_title": hook[:38], "cover_subtitle": h.get("debate", "")[:90], "reel_hook": hook, "voz_hook": hook,
                     "reel_sub": "", "historia_escenas": esc, "edu_title": hook[:50],
                     "edu_body": "\n".join(e["grande"] for e in esc[:5]), "ig": body, "fb": body, "tiktok": f"{hook} {h.get('debate', '')}"[:220],
-                    "yt_title": h["titular"][:60], "yt": body[:400], "voz_cierre": "Comenta tu postura. Los datos, en EGG.",
+                    "yt_title": h["titular"][:60], "yt": body[:400], "voz_cierre": "Comenta tu postura. Los datos, en Easy Gold Glitch.",
                     "hashtags": ["futbol", "datosdefutbol", "futbollatino"], "concepto": "historia del día"}
         if post["type"] == "resultados":
             won, n = data.get("won", 0), data.get("n", 0)
