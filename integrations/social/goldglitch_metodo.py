@@ -100,6 +100,15 @@ GANCHOS: dict[str, dict] = {
                 "ejemplo": "Adiviná cuántos partidos lleva Millonarios sin perder en El Campín: ¿cinco, diez o quince?"},
     "cuenta_atras": {"formula": "Tres datos de [tema]; el último es el que nadie recuerda",
                      "ejemplo": "Tres datos del Nacional–América; el último nadie lo recuerda."},
+    # sober, statistical hooks (Dec 19 2026: the owner wants pieces for football lovers, not for kids)
+    "dato_contexto": {"formula": "El número con su referencia en una frase: 'X ganó 9 de sus últimos 10 en casa; nadie en la liga tiene más.'",
+                      "ejemplo": "El [equipo] ganó [N] de sus últimos [M] partidos de local; nadie en la liga tiene más."},
+    "contraste": {"formula": "Dos cifras que no cuadran: 'Es el que más remata de la liga y el tercero que menos goles hace.'",
+                  "ejemplo": "Es el equipo que más remata en su liga y uno de los que menos convierte."},
+    "comparativa": {"formula": "Solo N equipos/jugadores [en X] lo lograron: uno juega hoy",
+                    "ejemplo": "Solo [N] equipos en Europa llegan a diciembre sin perder de local. Uno juega hoy."},
+    "pregunta_analitica": {"formula": "¿Por qué [hecho medible y extraño]? — respondida con datos",
+                           "ejemplo": "¿Por qué el [equipo] gana más cuando tiene menos el balón?"},
     # reward hooks: the viewer feels he WINS something by staying (status: being the one who knows). Never money.
     "experto": {"formula": "Si sabés esto, sos un experto (de verdad) en [club / liga / jugador] — y el dato",
                 "ejemplo": "Si sabés esto, sos experto en la Champions: ¿quién es el único que…?"},
@@ -112,8 +121,9 @@ GANCHOS: dict[str, dict] = {
     "hasta_el_final": {"formula": "Quedate hasta el final: el último dato te va a hacer ganar la próxima discusión",
                        "ejemplo": "Quedate hasta el final: el último dato te gana cualquier discusión del clásico."},
 }
-PRIOR_GANCHO = {"sabias_que": (3, 2), "antes_de": (3, 2), "esto_o_aquello": (3, 2), "experto": (3, 2),
-                "seguro_no": (3, 2), "reto": (3, 2), "casi_nadie": (3, 2), "hasta_el_final": (3, 2)}
+PRIOR_GANCHO = {"dato_contexto": (4, 2), "contraste": (4, 2), "comparativa": (4, 2), "pregunta_analitica": (3, 2),
+                "antes_de": (3, 2), "esto_o_aquello": (3, 2), "sabias_que": (2, 2), "casi_nadie": (2, 2),
+                "experto": (1, 3), "seguro_no": (1, 3), "reto": (1, 3), "adivina": (1, 3), "hasta_el_final": (1, 3)}
 
 # How the piece ENDS (third dimension): the call to action, built on the viewer's own incentive, also measured.
 CIERRES: dict[str, dict] = {
@@ -136,7 +146,7 @@ CIERRES: dict[str, dict] = {
 
 ANTI = ("REGLAS DEL MÉTODO (mandan sobre cualquier fórmula de gancho): 1) el gancho NUNCA es el modelo ('el modelo "
         "acertó', 'cómo leer un 93%'): el modelo es la fuente del dato y se nombra dentro del video, no en el gancho; "
-        "2) cierre con energía, nunca con desánimo o tristeza; 3) nada de premios, sorteos ni 'comparte y gana': el "
+        "2) cierre firme y sobrio, nunca con desánimo; 3) nada de premios, sorteos ni 'comparte y gana': el "
         "incentivo es quedar como el que sabe; 4) toda pregunta que abras se responde en el mismo video.")
 
 # Informative priors from the Nov 23 – Dec 8 2026 diagnosis (77 posts with views): stars and big clubs carried the
@@ -318,7 +328,61 @@ def fija(post: dict) -> str | None:
     return None
 
 
-def instruccion(palanca: str | None, gancho: str | None = None, cierre: str | None = None) -> str:
+# How the story is TOLD (fourth dimension, for variety): rotated so no two consecutive pieces share a skeleton.
+ESTRUCTURAS: dict[str, str] = {
+    "tendencia": "Una tendencia de varios partidos: el número de hoy, la serie que lo explica y si se sostiene o se rompe.",
+    "contraste": "Dos números que no cuadran entre sí (ej. remata mucho y marca poco) y la explicación de por qué.",
+    "comparativa": "El equipo o jugador contra el promedio de su liga o contra su rival directo, cifra por cifra.",
+    "contexto_historico": "El dato de hoy puesto al lado de la historia del club o de la competición (cuándo pasó antes).",
+    "anomalia": "Algo que casi nunca pasa (con su frecuencia real) y qué lo hizo posible esta vez.",
+    "perfil": "Un jugador o un DT contado en tres cifras que definen su temporada.",
+    "tactico": "Un patrón de juego medido (de dónde vienen los goles, cuándo llegan, cómo cambia con o sin balón).",
+    "antes_y_despues": "Cómo cambió un equipo entre dos periodos (con otro DT, sin una figura, de local a visitante).",
+    "la_pregunta": "Una pregunta futbolera concreta que todos se hacen, respondida con tres datos en orden.",
+}
+
+
+def estructura_para(post: dict, rng: random.Random | None = None) -> str:
+    """Rotation without repeats: never one of the last four used."""
+    if post.get("estructura") in ESTRUCTURAS:
+        return post["estructura"]
+    rng = rng or random.Random()
+    st = _load()
+    recent = (st.get("estructuras_recientes") or [])[-4:]
+    pick = rng.choice([k for k in ESTRUCTURAS if k not in recent] or list(ESTRUCTURAS))
+    st["estructuras_recientes"] = (st.get("estructuras_recientes") or [])[-12:] + [pick]
+    _save(st)
+    return pick
+
+
+def marca_para(post: dict) -> bool:
+    """The brand pitch (free, public record, link) goes in about one piece of every three, not in all of them."""
+    st = _load()
+    n = int(st.get("piezas_contadas_marca") or 0) + 1
+    st["piezas_contadas_marca"] = n
+    _save(st)
+    return n % 3 == 0
+
+
+def parecido(textos: list[str]) -> tuple[float, str]:
+    """Highest similarity of a draft's hook/closing lines to the last 60 registered pieces (0..1) and which one."""
+    import difflib
+    st = _load()
+    firmas = [f for p in (st.get("piezas") or [])[-60:] for f in (p.get("firmas") or [])]
+    best, which = 0.0, ""
+    for t in textos:
+        a = _norm(t)
+        if len(a) < 12:
+            continue
+        for f in firmas:
+            r = difflib.SequenceMatcher(None, a, f).ratio()
+            if r > best:
+                best, which = r, f
+    return best, which
+
+
+def instruccion(palanca: str | None, gancho: str | None = None, cierre: str | None = None,
+                estructura: str | None = None) -> str:
     p = PALANCAS.get(palanca or "")
     g = GANCHOS.get(gancho or "")
     out = []
@@ -328,13 +392,17 @@ def instruccion(palanca: str | None, gancho: str | None = None, cierre: str | No
     if g:
         out.append(f"FÓRMULA DEL GANCHO (la primera frase de la voz, el reel_hook y el cover_title siguen esta fórmula; "
                    f"también se mide): {g['formula']}. Ejemplo del tono, no lo copies: \"{g['ejemplo']}\"")
+    e = ESTRUCTURAS.get(estructura or "")
+    if e:
+        out.append(f"ESTRUCTURA DE ESTA PIEZA (cómo se cuenta; cambia en cada pieza para que ninguna se parezca): {e}")
+    out.append("TONO: sobrio y estadístico, para gente que sabe de fútbol. Nada infantil: sin admiraciones, sin "
+               "onomatopeyas, sin retos de patio, sin jerga juvenil. Cada número con su contexto.")
     c = CIERRES.get(cierre or "")
     if c:
         out.append(f"CIERRE DE ESTA PIEZA (la última frase de la voz y la última línea de cada texto; se mide): "
                    f"{c['regla']} Ejemplo del tono: \"{c['ejemplo']}\"")
-    out.append("RECOMPENSA: el espectador siente que GANA algo por quedarse — un dato para presumir, ser 'experto', ganar "
-               "la próxima discusión, la respuesta del reto. Nunca dinero, premios ni lenguaje de apuestas ('apuesto', "
-               "'fija', 'cuota').")
+    out.append("RECOMPENSA: el espectador se lleva algo por quedarse — entender el partido mejor, un dato exacto que "
+               "nadie le había contado. Nunca dinero, premios ni lenguaje de apuestas ('apuesto', 'fija', 'cuota').")
     out.append(ANTI)
     return "\n".join(out)
 

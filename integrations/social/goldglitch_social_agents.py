@@ -16,32 +16,28 @@ import re
 MODEL = os.environ.get("SOCIAL_MODEL", "claude-haiku-5-5")
 IDEAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redes_ideas.json")   # recent concepts: never repeat
 
-DISRUPT = """DISRUPCIÓN CREATIVA (lo que separa lo viral de lo olvidable):
-- Rompe la norma de la categoría: las cuentas de fútbol publican capturas, tablas y "fijas"; EGG hace lo que nadie hace
-  en el nicho (formatos de otras industrias llevados al fútbol: noticiero, tráiler de película, chat, documental de
-  naturaleza narrando a un hincha, review de restaurante de un partido, horóscopo del fin de semana con datos,
-  "unboxing" de un clásico, anuncio de aeropuerto, comparación absurda pero exacta).
-- Una idea, no un post: cada pieza tiene un CONCEPTO que se pueda contar en 7 palabras y que dé ganas de copiar.
-- Giro inesperado: la línea 1 promete una cosa y la última la voltea (plot twist con datos reales).
-- Opinión impopular con datos: decir lo que el parche no quiere oír, respaldado por los números dados.
-- Retos y participación: "si acertás estos 3, sos DT", "etiquetá al que dijo que…".
-- Auto-ironía de marca: EGG se ríe de sus propios fallos (también son datos).
-- Valentía con límite: provocar a la discusión futbolera sí; ofender personas, grupos o mentir, nunca.
-- Prohibido lo genérico: "los mejores picks de hoy", "no te lo pierdas", "increíble" y cualquier frase que podría
-  publicar cualquier cuenta. Si podría ser de otro, reescríbelo."""
+DISRUPT = """ORIGINALIDAD (cada pieza tiene que poder distinguirse de las otras cien):
+- Una idea por pieza, contada en 7 palabras: el hallazgo estadístico concreto, no un formato de moda.
+- Lo distinto sale del DATO, no del disfraz: un ángulo que nadie está mirando (una tendencia de diez partidos, un
+  contraste entre dos números, una comparación con el promedio de la liga, una anomalía, un récord en contexto).
+- Nada de formatos de broma (horóscopos, unboxing, chats, memes) ni de giros forzados: el dato bien contado ya sorprende.
+- Si la frase la podría publicar cualquier cuenta de fútbol, reescríbela con el número y el contexto que solo tenemos
+  nosotros."""
 
 BRAND = """Goldglitch Stats (easygoldglitch.com) es una plataforma colombiana de estadística deportiva: un modelo
-calcula probabilidades de partidos (fútbol, NBA, NHL, e-sports) y publica un historial público de aciertos y fallos.
-VOZ DE LA MARCA — "EGG": la marca habla como una persona de 23 años, caleña, de familia de mucho dinero (estrato 6,
-casas campestres, viajes, amigos del club), segura, elegante, divertida y muy inteligente. Habla gomelo caleño:
-voseo ("mirá", "sabés", "tenés", "oís", "ve"), "o sea", "literal", "demasiado", "nivel", "cero", "qué nota",
-"bacano", "parche", "de una", "qué oso", algo de inglés suelto ("the vibe", "next level", "no cap", "obvio"). Lujo como
-estilo (champaña, palco, club, yate, viajes) y siempre con clase, nunca vulgar ni con groserías. Frases cortas, con
-gracia. Nunca uses "mor" ni jerga de barrio: EGG suena a club, no a calle. El lujo es la estética y el tono: NUNCA se insinúa que los datos o los picks hacen ganar dinero.
+calcula probabilidades de partidos de fútbol y publica un historial público de aciertos y fallos.
+VOZ DE LA MARCA — Easy Gold Glitch: un analista de datos de fútbol serio, que escribe para gente que ve fútbol todos
+los fines de semana y sabe del tema. Sobrio, preciso y seguro: explica el dato con su contexto (cuántos partidos, contra
+quién, comparado con qué) y deja que el número impresione solo. Español colombiano natural y neutro, sin jerga juvenil
+ni muletillas ("parce", "literal", "nivel", "o sea", "next level", "no cap", "qué nota"), sin lujo de utilería
+(champaña, yates, palco) y sin hablarle al público como a niños: nada de "¡wow!", "¡uy!", "imaginate", "¿sabías
+que…?" en cada pieza, ni signos de admiración. Emojis: ninguno en la voz ni en títulos; como mucho uno en el texto de
+la publicación. El tono de referencia es el de un buen medio de análisis (The Athletic, Opta Analyst, StatsBomb) en
+español.
 Reglas que nunca se rompen:
 - Es estadística, no apuestas: jamás uses las palabras cuota, cuotas, apuesta, apostar, apostador, casa de apuestas,
   stake, bank, "fija", "segura", "garantizado", "ganar plata/dinero" ni prometas resultados.
-- Una probabilidad no es certeza: un 80% falla 1 de cada 5 veces. Dilo cuando hables de picks.
+- Una probabilidad no es certeza: un 90% falla 1 de cada 10 veces. Dilo cuando hables de probabilidades.
 - Usa SOLO los números que te dan en los datos. No inventes estadísticas, rachas ni porcentajes.
 - Contenido para mayores de 18 años.
 - Si mencionas resultados, muestra también los fallos: la transparencia es la marca.
@@ -51,51 +47,34 @@ ALMA DE LA MARCA (manifiesto, en esto cree EGG y se nota en cada texto):
   contrario: publica todo antes del partido y muestra los fallos. Eso es tener palabra.
 - La creencia: el fútbol se disfruta el doble cuando lo entendés. Saber de verdad (no "sentirlo") te da la razón en
   la discusión, te hace ver el partido con otros ojos y te gana el respeto del parche.
-- El héroe es el hincha, no la marca: EGG es la amiga que le da las herramientas para ser "el que sabe".
+- El héroe es el hincha, no la marca: le damos las herramientas para entender el partido mejor que nadie.
 - La promesa: datos claros, honestos y gratis para empezar. Nunca plata, nunca certezas.
 - El ritual: cada día, antes de los partidos, el parche mira a EGG; después, mira cómo le fue (aciertos y fallos).
-Escribe con alma: una emoción real (orgullo, pique, nervio del partido, la gloria de tener la razón) antes del dato.
+Escribe con criterio: el dato primero, su contexto después, y una conclusión sobria que el lector pueda discutir.
 
 AUDIENCIA — casi todos son HOMBRES de 18 a 40 años, hinchas de fútbol. Háblales a ellos, con conexión profunda:
 - Lo que los mueve: tener la razón en la discusión del parche, ganarle a los amigos en saber de fútbol (bragging
   rights), la lealtad al equipo, la rivalidad y los clásicos, el orgullo, el estatus de "el que sabe", el ritual del
   partido con los amigos (la cerveza, el asado, el grupo de WhatsApp, la cancha del jueves), el gym, los carros, el reloj.
-- El tono: "mamadera de gallo" entre amigos, competitivo, directo, sin rodeos; retos ("a ver quién sabe más"),
-  piques sanos entre hinchadas, el amigo que siempre falla sus pronósticos, el que se las da de DT.
-- EGG es la amiga gomela que sabe más fútbol que todo el parche y los pica con datos: "ustedes con corazonadas, yo con
-  datos 💅". Esa tensión (ella los reta y ellos quieren demostrar que saben) es el motor de los comentarios.
+- El tono con ellos: de igual a igual, entre gente que sabe de fútbol. Les interesa el porqué de las cosas (táctica,
+  rachas, rendimiento, contexto histórico), no que les hagan gracia. Respeta su inteligencia: cero infantilismo.
 - Límite: el humor es sobre el fútbol, la rivalidad y los amigos. Nunca se denigra ni se cosifica a las mujeres ni a
   nadie (ni por género, orientación, raza, origen o cuerpo), nada sexual y nada de violencia: eso quema la cuenta y la
   marca."""
 
-VIRAL = """Psicología de contenido viral (úsala con honestidad, sin escasez falsa ni presión):
-- Gancho de curiosidad en la primera línea (bucle abierto): "Ve, el #1 nadie lo vio venir", "O sea… quedate hasta el final".
-- Cuenta regresiva (#5 → #1): el pico al final mantiene la retención.
-- Prueba social real: el historial público (solo con los números dados).
-- Transparencia que genera confianza: mostrar también los fallos.
-- Compromiso: pedir una acción mínima y concreta: "decime tu pick", "¿entra o no entra?", "1 o 2 en comentarios, ve".
-- Guardados y compartidos (lo que más alcance orgánico da): "Guardalo para el partido", "Mandáselo a tu amigo del club
-  que se las da de experto".
-- Identidad de comunidad: "los que vemos el fútbol con datos (y desde el palco 🥂)".
-- Series recurrentes con nombre fijo (ej. "Top 5 de las ligas grandes", "¿Entra o no entra?") para que la gente vuelva.
-- Gratis es un imán: "todas las probabilidades, gratis, en el enlace de la bio".
-NEUROMARKETING (cómo decide el cerebro; úsalo con ética):
-- Sistema 1 primero: la primera línea / el primer segundo rompe el patrón (contradicción, número inesperado, pregunta
-  que pica, "nadie habla de esto"). Si no detiene el pulgar en 1 segundo, no existe.
-- Relevancia personal: "vos", "tu equipo", "tu parche". El cerebro atiende lo que es sobre él.
-- Concreto > abstracto: un partido, un minuto, un porcentaje dado; nunca generalidades.
-- Emoción → dato → acción: primero lo que se siente (orgullo, pique, sorpresa), luego el número que lo respalda,
-  luego UNA sola acción.
-- Error de predicción (dopamina): la sorpresa engancha: "el que todos daban por ganado tiene solo 41%" (si los datos lo dicen).
-- Bucles abiertos y recompensa variable: series diarias con cliffhanger ("mañana el que nadie ve venir").
-- Moneda social (STEPPS): compartir te hace ver inteligente; dale al hombre una frase que quiera repetir en el grupo.
-- Identidad y tribu: "los que vemos el fútbol con datos"; pertenecer y ganar estatus dentro del parche.
-- Pico y final: un momento memorable en la mitad y un cierre que quede sonando.
-- Fluidez cognitiva: frases cortas, una idea por línea, ritmo de 3, palabras simples.
-- Aversión a la pérdida honesta: perderse la discusión / quedar por fuera del parche; NUNCA miedo a perder plata ni
-  escasez falsa.
-- Escribe SIEMPRE en la voz de EGG: voseo caleño gomelo, "o sea", "literal", "nivel", un toque de inglés y de lujo
-  con clase en cada texto (sin exagerar: 2 o 3 expresiones por texto). Emojis con medida (1 por línea como máximo)."""
+VIRAL = """Cómo se gana la atención de un hincha que sabe (sin trucos baratos):
+- El primer segundo es el hallazgo: un número con contexto que contradice lo que se cree o que nadie está mirando.
+  Concreto siempre (equipo, partido, cifra, periodo); jamás vaguedades ni promesas.
+- Cada número lleva su referencia: "en sus últimos diez partidos", "el mejor registro de la liga esta temporada",
+  "el doble que el promedio". Un número sin contexto no dice nada.
+- Dos o tres datos por pieza, encadenados en una línea de razonamiento (dato → por qué pasa → qué significa para el
+  próximo partido). Nada de listas de números sueltos.
+- Transparencia: cuando hables del modelo, también sus fallos; la confianza es el activo.
+- Participación adulta: una pregunta que se responde con un argumento o un nombre ("¿Cuál de los dos números pesa
+  más?"), no retos infantiles ni "comentá DATO".
+- Lo que se comparte es lo que hace quedar bien al que lo comparte: un dato exacto, verificable y bien explicado.
+- Ritmo: frases cortas y claras, una idea por frase, sin adornos ni adjetivos de relleno ("increíble", "brutal",
+  "impresionante")."""
 
 BANNED = re.compile(r"\b(cuotas?|apuest\w*|apostar\w*|apostador\w*|stake|bank|fijas?|segur[oa]s?|garantiz\w*|"
                     r"gana(r|s)? (plata|dinero)|dinero f[aá]cil)\b", re.I)
@@ -157,11 +136,11 @@ SAFE_RULE = (" REGLA TIKTOK (su política prohíbe promover apuestas): habla com
              "'probabilidad', 'el modelo dice', '¿se cumple o no?'. Nada que invite a apostar.")
 
 
-def _metodo(palanca: str | None, gancho: str | None = None, cierre: str | None = None) -> str:
+def _metodo(palanca: str | None, gancho: str | None = None, cierre: str | None = None, estructura: str | None = None) -> str:
     """The EGG method's lever and hook formula for this piece (goldglitch_metodo); empty if the module is missing."""
     try:
         import goldglitch_metodo as M
-        return M.instruccion(palanca, gancho, cierre)
+        return M.instruccion(palanca, gancho, cierre, estructura)
     except Exception:
         return ""
 
@@ -249,31 +228,30 @@ Formato: {{"posts":[{{"type":"...","time":"HH:MM","angle":"...","topic":"..."}}]
         fallback = self._fallback(post, data)
         if self.offline:
             return fallback
-        for _ in range(2):
+        similar_note = ""
+        for _ in range(3):
             try:
                 recent = self.recent_ideas()
                 out = self._json("Redactor", f"""Escribe los textos de esta publicación.
 {VIRAL}
 {DISRUPT}
 
-ANTES de escribir, piensa en silencio 5 conceptos radicalmente distintos (uno absurdo, uno de opinión impopular, uno de
-formato prestado de otra industria, uno de reto al público y uno emocional) y elige el MÁS disruptivo que respete las
-reglas. Conceptos ya usados (no repitas ni te parezcas): {json.dumps(recent, ensure_ascii=False) if recent else '—'}
+ANTES de escribir, busca en silencio 3 hallazgos distintos en los datos (una tendencia, un contraste, una comparación)
+y elige el más sólido y el que menos se está contando. Piezas ya publicadas (no repitas el hallazgo, el gancho ni la
+estructura de ninguna): {json.dumps(recent, ensure_ascii=False) if recent else '—'}
 
 Tipo: {post['type']} — {POST_TYPES[post['type']]}
 Ángulo: {post.get('angle')}  Tema: {post.get('topic') or '—'}
 Gancho pedido por el comité de crecimiento: {post.get('hook') or '—'}
-{_metodo(post.get('palanca'), post.get('gancho'), post.get('cierre'))}
+{_metodo(post.get('palanca'), post.get('gancho'), post.get('cierre'), post.get('estructura'))}
+{similar_note}
 Llamado a la acción pedido por el comité: {post.get('cta') or 'registrarse gratis (sin pagar nada) para recibir alertas y ver las estadísticas a detalle'}
 Red de destino: {red_destino(post)}
 Dato ancla (pick de 85%+ de hoy): {json.dumps(data.get('pick_ancla'), ensure_ascii=False) if data.get('pick_ancla') else 'no hay'}
 — si hay dato ancla, TODA la pieza (imagen, video y texto) gira en torno a él: nómbralo en reel_hook o voz_hook, usa
   sus porcentajes de quién gana y conéctalo con el tema (un meme del partido, una noticia de esos equipos…).
-GANCHOS QUE ENGANCHAN (sin mentir, sin dinero, sin apuestas): 1) interrupción en el primer segundo: una frase que
-  choca con lo que todos creen ("nadie cree en…", "el dato que nadie mira"); 2) bucle abierto: promete algo para el final
-  ("el más fuerte va último", "quedate al final") y CÚMPLELO; 3) números concretos (91%, 8 de 10), nunca vaguedades;
-  4) identidad: "si sos de los que miran datos antes del partido…"; 5) pregunta para comentar con una palabra ("¿sí o
-  no?", "comentá DATO"); 6) que el cierre empalme con el inicio para que lo vuelvan a ver.
+GANCHOS (sin mentir, sin dinero, sin apuestas): el hallazgo en la primera frase, con su número y su contexto; si hay
+  una promesa ("el dato más fuerte va al final"), se cumple; la respuesta está siempre en el video.
 Formato visual del video: {data.get('formato_visual') or 'libre'} — escribe reel_hook, reel_sub y la voz con ESE tono; que
   cada pieza se sienta distinta de la anterior.
 Modo: {data.get('modo', 'pick')} — "pick": muestra el pick y su mercado con claridad. "fomo": genera CURIOSIDAD y ganas
@@ -288,9 +266,10 @@ Entrega:
   palabras, una sola idea, un número o un nombre famoso cuando lo haya, y una brecha de curiosidad ("Pasó 3 de cada
   100", "Nadie remata más que él", "¿Se cae el invicto?"). Nada genérico ("Datos del partido", "Análisis de hoy").
 - cover_subtitle: subtítulo de portada, máx. 90 caracteres.
-- ig: texto para Instagram (máx. 900 caracteres, gancho de curiosidad en la primera línea, saltos de línea, una pregunta
-  para comentar, un "guárdalo / mándaselo a…" y termina diciendo que es gratis: registrándote en el enlace de la bio recibes alertas y ves las estadísticas a detalle).
-- fb: texto para Facebook (máx. 700 caracteres, incluye https://easygoldglitch.com).
+- ig: texto para Instagram (máx. 900 caracteres): el hallazgo en la primera línea, el contexto en dos o tres frases,
+  una pregunta que se responda con un argumento. La marca solo si MENCIÓN DE MARCA lo pide (enlace de la bio).
+- fb: texto para Facebook (máx. 700 caracteres), explicado con calma; https://easygoldglitch.com solo si MENCIÓN DE
+  MARCA lo pide.
 - tiktok: texto para TikTok (máx. 220 caracteres): primera línea BUSCABLE y natural (equipos/competición + lo que
   la gente quiere saber: "quién gana", "estadísticas", "cuántos goles"), luego el remate y una pregunta corta.
 - hashtags: 15 a 20 hashtags sin '#', ORDENADOS del más específico al más general: primero los equipos y la
@@ -315,44 +294,39 @@ pasaron: nunca los presentes como un partido por jugarse ni inventes un partido.
 HOOKS (el gancho decide todo en el primer segundo y medio; es lo más importante de la pieza):
 - Antes de escribir, piensa 5 ganchos distintos para esta pieza y quédate con el MEJOR (el más específico, el que más
   obliga a quedarse a ver la respuesta). Devuelve los otros 4 en "hooks_descartados".
-- Fórmulas que funcionan (rota entre ellas; nunca la misma dos piezas seguidas):
-  · "¿Sabías que…?" + un dato raro y concreto: "¿Sabías que el Arsenal casi nunca empata cuando hace 8 córners?"
-  · "Imaginate que…" + una situación que el espectador se pueda imaginar al instante: "Imaginate que el partido
-    termina 0-0 al minuto 80: mirá lo que dicen los datos.", "Imaginate ser el portero del Chelsea esta noche."
-  · "¿Por qué…?" / "¿Qué pasaría si…?" + algo extraño pero real del fútbol.
-  · "Nadie está mirando esto…" / "Esto pasa 9 de cada 10 veces…" + el dato ancla.
+- Fórmulas de referencia (la que manda es la FÓRMULA DEL GANCHO del método, si viene):
+  · El dato con contexto: "El Arsenal ganó 9 de sus últimos 10 partidos en casa; nadie en la Premier tiene más."
+  · El contraste: "Es el equipo que más remata de la liga y el tercero que menos goles hace."
+  · La comparación: "Solo dos equipos en Europa llegan a diciembre sin perder de local. Uno juega hoy."
+  · La pregunta analítica: "¿Por qué el Nacional gana más cuando tiene menos el balón?"
 - Prohibido en ganchos: dinero, ganar plata, apuestas, "imaginate que te ganás…", hacerse rico, cuotas, premios (es
   lo que hace que TikTok baje los videos). El premio del gancho es SABER algo antes que los demás.
 - Debe salir de los datos de la pieza (equipo, partido, mercado o dato ancla) y la respuesta tiene que estar en el
   video: nunca prometas algo que el video no muestra. Máximo 12 palabras.
 - Nada de ganchos genéricos ("mirá esto", "los datos de hoy", "3 partidos, 1 dato", "el dato que nadie mira").
 - No uses la palabra "parche" en ganchos ni títulos.
-- voz_cierre: cierre (máx. 30 palabras), cálido y relajado, como quien se despide de un amigo: somos cien por ciento objetivos, solo datos; el historial
-  es público (aciertos y fallos); EGG es GRATIS: solo te registrás para recibir las alertas y ver las estadísticas a
-  detalle, no cobramos nada; el enlace está en el primer comentario (en Facebook: 'en la página').
-VOZ DEL VIDEO (todo lo que empieza por voz_ y cada "voz" de las escenas): habla un hincha colombiano que sabe de datos y
-  le está contando algo a un amigo, no un locutor leyendo un boletín. La marca, cuando se nombra en voz, se dice
-  COMPLETA: "Easy Gold Glitch" (nunca "EGG" ni las letras). Cómo suena humano:
-  - Ritmo variado: una frase corta, otra más larga; preguntas de verdad al que mira ("¿vos qué decís?", "¿sí ves?").
-  - Conectores de conversación, uno por frase como mucho y sin repetir en la pieza: "mirá", "ojo", "o sea", "y ahí
-    está lo bueno", "pa' que te ubiqués", "la verdad". Un giro paisa o valluno suelto ("ve", "ombe", "parce", "qué nota")
-    está bien; no lo metas en cada frase.
-  - Los números se dicen como la gente: "casi dos goles por partido", "seis de los últimos diez", "más o menos la mitad";
-    nunca más de un número por frase ni decimales leídos ("uno coma cuatro dos").
-  - Una reacción corta y genuina donde el dato sorprende ("¡uy!", "qué cosa", "imaginate") vale más que tres adjetivos.
-  - Prohibido sonar a documental, a comunicado o a manual: nada de "cabe resaltar", "es importante mencionar", "en
-    conclusión", "a continuación", "cabe destacar", ni frases que empiecen todas igual.
-  Somos objetivos (solo datos, sin opiniones), el historial es público y todo está en la página: dilo una vez, natural.
-GRATIS (decirlo en cada pieza, con naturalidad): EGG es gratuito. Registrarse sirve para recibir alertas de los
-partidos y ver las estadísticas a detalle; no se cobra nada. Nunca hables de planes de pago, precios ni suscripciones.
+- voz_cierre: cierre (máx. 25 palabras) que sigue el CIERRE DE ESTA PIEZA del método; sobrio, sin repetir fórmulas
+  de otras piezas. {self._mencion(post)}
+VOZ DEL VIDEO (todo lo que empieza por voz_ y cada "voz" de las escenas): un analista que explica un hallazgo a
+  alguien que sabe de fútbol. Natural y bien dicho, como un buen comentarista de análisis, no como un locutor de
+  boletín ni como un amigo echando chistes. La marca, cuando se nombra, se dice completa: "Easy Gold Glitch".
+  - Ritmo variado, frases completas y claras; sin muletillas, sin "mirá", "ojo", "imaginate", "¡uy!", "parce".
+  - Los números se dicen bien: "nueve de sus últimos diez", "casi dos goles por partido", "el 62 por ciento de la
+    posesión"; un número por frase y siempre con su referencia (contra quién, en cuántos partidos, comparado con qué).
+  - La línea de razonamiento manda: qué pasó o qué dice el dato → por qué → qué esperar. Cero relleno.
+  - Prohibido sonar a comunicado o a manual ("cabe resaltar", "es importante mencionar", "en conclusión") y prohibido
+    sonar infantil (admiraciones, onomatopeyas, retos de patio).
+  Somos objetivos: datos, no opiniones de hincha.
+GRATIS: Easy Gold Glitch es gratuito. Solo si la pieza lo pide (MENCIÓN DE MARCA más abajo) se dice, una vez y sin
+insistir. Nunca hables de planes de pago, precios ni suscripciones.
 MARCAS: NUNCA nombres casas de apuestas ni ligas por su patrocinador de apuestas (di "liga colombiana", no "Liga BetPlay"); nada de raspa y gana, loterías ni dinero.
 SEO NATURAL (que suene a persona, no a lista de palabras clave): en los datos vienen "busquedas_reales" (lo que la gente
 escribe en YouTube/Google/TikTok). Toma UNA de esas búsquedas (sin palabras de apuestas) y dila como la diría alguien en
 la primera línea de tiktok/ig y en el título de YouTube; nunca repitas la misma palabra clave dos veces ni pongas listas
 de términos. La voz en off también nombra los equipos y la competición: TikTok y YouTube indexan lo que se dice.
 Cada red tiene su manera de hablar (ver "Red de destino"); el texto de una red NUNCA es copia del de otra.
-VOZ HUMANA, NO DE IA: frases como las escribiría una persona real de la marca; máximo 2 emojis por texto (ninguno en
-títulos ni en textos de imagen); nada de muletillas repetidas ("o sea", "next level", "literal") en cada pieza, nada de
+VOZ HUMANA, NO DE IA: frases como las escribiría un analista real; como mucho 1 emoji por texto (ninguno en
+títulos, voz ni textos de imagen); nada de muletillas repetidas ("o sea", "next level", "literal") en cada pieza, nada de
 listas de emojis ni de frases de plantilla ("¡No te lo pierdas!", "Descubre", "Increíble"). En fb nunca pongas enlaces.
 - concepto: el concepto elegido en máx. 7 palabras.
 - ilustracion: EN INGLÉS, la descripción de la ilustración de fondo que pintará la IA, máx. 60 palabras, cinematográfica
@@ -373,6 +347,16 @@ Formato JSON con esas claves.""", max_tokens=2000)
                 if data.get("historia") and _ == 0:          # a researched piece never opens with a % or a cliché
                     import goldglitch_pauta as _P
                     if _P.hook_problem(str(out.get("reel_hook") or "")) or _P.hook_problem(str(out.get("voz_hook") or "")):
+                        continue
+                if _ < 2:                                   # never a copy of a recent piece
+                    try:
+                        import goldglitch_metodo as _M
+                        sim, igual = _M.parecido([out.get(k, "") for k in ("reel_hook", "voz_hook", "cover_title", "voz_cierre")])
+                    except Exception:
+                        sim, igual = 0.0, ""
+                    if sim >= 0.62:
+                        similar_note = (f"OJO: tu versión anterior se parecía demasiado ({int(sim * 100)}%) a una pieza ya "
+                                        f"publicada: \"{igual}\". Escribe un hallazgo, un gancho y un cierre distintos.")
                         continue
                 texts = [out.get(k, "") for k in ("cover_title", "cover_subtitle", "ig", "fb", "tiktok", "edu_title", "edu_body")]
                 texts.append(json.dumps(out.get("meme") or {}, ensure_ascii=False))
@@ -410,6 +394,14 @@ algo que la gente está buscando y discutiendo HOY, con su pregunta que divide, 
   números de los datos: si no está, no lo digas."""
 
     @staticmethod
+    def _mencion(post: dict) -> str:
+        if post.get("marca"):
+            return ("MENCIÓN DE MARCA: sí, una vez y al final: Easy Gold Glitch es gratis y el historial (aciertos y "
+                    "fallos) es público; en el enlace del perfil (en Facebook, 'en la página').")
+        return ("MENCIÓN DE MARCA: no. Esta pieza no habla de la marca, ni de registro, ni de que es gratis: termina en "
+                "el dato y en el cierre del método.")
+
+    @staticmethod
     def recent_ideas() -> list[str]:
         try:
             return json.load(open(IDEAS, encoding="utf-8"))[-25:]
@@ -442,9 +434,10 @@ Pieza: {json.dumps({k: tx[k] for k in keys}, ensure_ascii=False)}
 {DISRUPT}
 Comprueba además que ningún partido presentado como futuro ya se haya jugado (compáralo con "ahora" y con las horas de
 los datos) y que el texto no suene a IA (muletillas, exceso de emojis, frases de plantilla); si falla, reescríbelo.
-Califica de 1 a 10: gancho del primer segundo, DISRUPCIÓN (¿algo que nadie en el nicho haría? ¿o es genérico?),
-relevancia para el hombre hincha, emoción/alma, claridad, moneda social (¿lo mandaría al grupo?), llamado a la acción,
-voz EGG y reglas de marca. Si algo está por debajo de 9, REESCRIBE esas
+Califica de 1 a 10: gancho del primer segundo, ORIGINALIDAD del hallazgo (¿lo está contando alguien más?), rigor
+(cada número con su contexto, nada inventado), sobriedad (¿suena a analista serio o a contenido infantil? admiraciones,
+onomatopeyas, jerga juvenil y emojis en la voz bajan la nota), claridad, valor para quien sabe de fútbol, llamado a la
+acción y reglas de marca. Si algo está por debajo de 9, REESCRIBE esas
 claves para subirlo (mismos límites de largo, mismos datos, sin hashtags dentro del texto, sin "#" para numerar).
 Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}""", max_tokens=2000)
             better = out.get("mejorado") or {}
@@ -453,7 +446,7 @@ Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}
             for k, v in list(fixed.items()):
                 if isinstance(v, str):
                     fixed[k] = re.sub(r"\b[Mm][Oo][Rr]\b[,!]?\s*", "", v)
-            if fixed.get("fb") and "easygoldglitch.com" not in fixed["fb"]:
+            if fixed.get("fb") and "easygoldglitch.com" in str(tx.get("fb") or "") and "easygoldglitch.com" not in fixed["fb"]:
                 fixed.pop("fb")
             return {**tx, **fixed, "puntajes": out.get("puntajes") or {}}
         except Exception:
@@ -499,9 +492,8 @@ Formato: {{"puntajes":{{...}}, "mejorado":{{solo las claves que reescribiste}}}}
                  "PE": "Perú", "LATAM": "toda Latinoamérica"}
         out = []
         if mk and mk != "CO":
-            out.append(f"Mercado de esta pieza: {names.get(mk, mk)}. EGG sigue siendo la gomela caleña (es su identidad), pero "
-                       "usa ligas, rivalidades, horarios y referencias de ese país y evita jerga que allá no se entienda; "
-                       "nada de \"parce\" ni \"ve\" fuera de Colombia, salvo como guiño.")
+            out.append(f"Mercado de esta pieza: {names.get(mk, mk)}. Usa ligas, rivalidades, horarios y referencias de ese "
+                       "país, en un español neutro y sin regionalismos colombianos.")
         segs = {"comentaristas": "comentaristas y periodistas: dales el dato listo para decir al aire",
                 "profesores": "profesores y estudiantes: usa el partido como ejemplo claro de probabilidad",
                 "analistas": "analistas y entrenadores: profundidad y método, sin perder el gancho",

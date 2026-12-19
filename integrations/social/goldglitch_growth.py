@@ -962,12 +962,17 @@ def rebalance(plan: list[dict], today: str) -> list[dict]:
     return sorted(out, key=lambda p: p.get("time", ""))
 
 
+MAX_POR_HISTORIA = int(os.environ.get("REDES_MAX_POR_HISTORIA", "2"))   # pieces per researched story per day, at most
+
+
 def _from_story(net: str, today: str, taken: list[str], k: int, hora: str | None = None) -> dict | None:
     """A planned piece built from the least-used story of today's pauta (no story → no piece)."""
     h = P.next_story(net, today, taken, hora)
     if not h:
         return None
     n = taken.count(h["id"])
+    if n >= MAX_POR_HISTORIA:              # Dec 19 2026: one story was turned into six near-identical videos a day
+        return None
     fmt = (h.get("formatos") or ["reel"])[n % len(h.get("formatos") or ["reel"])]
     if net in ("tiktok", "youtube"):
         fmt = "reel"                         # video networks
