@@ -688,6 +688,23 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
                                    "datos_extra_del_partido": max(0, int(anchor.get("more") or 0) - 1)}
         else:
             data["pick_ancla"]["mercado"] = anchor["label"]
+    dossier = None                        # research before talking: the facts this piece may state, checked
+    try:
+        import goldglitch_investigacion as INV
+        anchor_txt = " ".join(str((data.get("pick_ancla") or {}).get(k) or "") for k in ("home", "away", "partido", "match"))
+        if hist or anchor_txt.strip() or post.get("angle"):
+            dossier = INV.expediente(hist, texto=" ".join([str(post.get("angle") or ""), str(post.get("topic") or ""), anchor_txt]),
+                                     log=log, web=bool(hist))
+            if hist and not dossier.get("ok"):
+                raise SkipPiece(f"investigación insuficiente sobre '{hist.get('titular', '')[:60]}': "
+                                f"{len(dossier.get('hechos') or [])} hechos comprobados (mínimo {INV.MIN_HECHOS})")
+            if dossier.get("hechos"):
+                data["investigacion"] = {"regla": dossier["regla"],
+                                         "hechos": [{k: h.get(k) for k in ("dato", "contexto", "fuente")} for h in dossier["hechos"]]}
+    except SkipPiece:
+        raise
+    except Exception as e:
+        log(f"  investigación: no disponible ({e})")
     try:                                  # the method: which lever this piece is built on (measured afterwards)
         import goldglitch_metodo as M
         _txt = " ".join(str(x or "") for x in (post.get("angle"), post.get("topic"), post.get("hook"), (hist or {}).get("titular"),
@@ -709,6 +726,22 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         tx["gancho"] = post["gancho"]
     if post.get("cierre"):
         tx["cierre"] = post["cierre"]
+    if data.get("investigacion"):         # every number said must be in the dossier or the data
+        def _said(x: dict) -> str:
+            return " ".join(str(x.get(k) or "") for k in ("reel_hook", "voz_hook", "voz_cierre", "tiktok", "ig", "fb", "yt_title",
+                                                          "edu_body", "cover_title")) + " " + " ".join(
+                str(e.get("voz") or "") for e in x.get("historia_escenas") or [] if isinstance(e, dict))
+        falt = INV.sin_respaldo(_said(tx), data, facts)
+        if falt:
+            log(f"  investigación: números sin respaldo {falt[:8]} — se reescribe con el expediente")
+            tx = ag.write(post, data | {"correccion_obligatoria": f"Estos números no están en la investigación ni en los datos: "
+                                        f"{', '.join(falt[:12])}. Quítalos o usa solo los del expediente."})
+            falt = INV.sin_respaldo(_said(tx), data, facts)
+            if falt and hist:
+                raise SkipPiece(f"el guion insiste en números sin respaldo: {falt[:6]}")
+        for k in ("palanca", "gancho", "cierre"):
+            if post.get(k):
+                tx[k] = post[k]
     if t not in ("picks_dia", "resultados", "nba"):     # picks/results come from our own feed with real dates
         published = " ".join(str(tx.get(k) or "") for k in ("reel_hook", "voz_hook", "tiktok", "ig", "fb", "yt_title", "edu_body")) \
             + " " + " ".join(str(e.get("voz") or "") for e in tx.get("historia_escenas") or [] if isinstance(e, dict))
