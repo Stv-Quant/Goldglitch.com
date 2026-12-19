@@ -957,15 +957,16 @@ SPAM_TAGS = re.compile(r"^(fyp|foryou|foryoupage|parati|paratii|viral|viralvideo
                        r"reels|reel|instagood|followme|follow|like4like|likeforlike|goldglitchstats)$", re.I)
 SITE_REF = {"tiktok": "tt", "instagram": "ig", "facebook": "fb", "youtube": "yt"}
 FIRST_COMMENT = {   # the first comment on every post: free sign-up (alerts + detailed stats), no charge
-    "tiktok": ["EGG es gratis: registrate en easygoldglitch.com y te llegan las alertas de cada partido con sus estadísticas a detalle. No cobramos nada.",
-               "¿Querés las estadísticas completas? Gratis en easygoldglitch.com: te registrás, recibís las alertas y ves todo a detalle. Sin pagar.",
-               "Todo gratis en easygoldglitch.com (también en el perfil): registro para alertas y estadísticas a detalle. Cero pagos."],
+    # TikTok: no site, no sign-up, no "alertas" (Dec 18 2026: TikTok flags off-platform redirection on this niche)
+    "tiktok": ["¿Vos qué decís: el dato manda o manda la camiseta? Te leo.",
+               "¿Lo sabías o te enteraste acá? Contame en una palabra.",
+               "¿Qué partido querés que analicemos mañana? El más pedido sale."],
     "instagram": ["Gratis, sin pagar nada: registrate en easygoldglitch.com (enlace en la bio) y recibí las alertas de cada partido con sus estadísticas a detalle.",
                   "EGG no cobra: te registrás en el enlace de la bio para recibir alertas y ver las estadísticas a detalle de cada partido."],
     "facebook": ["EGG es gratuito: regístrese en la página para recibir alertas y ver las estadísticas a detalle de cada partido. No se cobra nada. ¿Qué partido quiere que analicemos?",
                  "Sin costo: con el registro gratis recibe alertas y ve las estadísticas completas de cada partido. El enlace está en la información de la página."],
-    "youtube": ["Gratis: registrate y recibí alertas con las estadísticas a detalle de cada partido. No cobramos nada → https://easygoldglitch.com/?ref=yt_cm",
-                "Estadísticas a detalle y alertas de cada partido, 100% gratis: https://easygoldglitch.com/?ref=yt_cm ¿Qué partido querés que analicemos mañana?"],
+    "youtube": ["Las estadísticas completas de cada partido están en el enlace de la descripción. ¿Qué partido querés que analicemos mañana?",
+                "¿Lo sabías? Contame en los comentarios. Más datos de cada partido en el enlace de la descripción."],
 }
 
 
@@ -975,9 +976,9 @@ def first_comment_text(net: str, seed: str) -> str:
 
 
 SIGNATURES = {    # who we are + free sign-up, said differently each time
-    "tiktok": ["Gratis: registrate (enlace en el primer comentario) para alertas y estadísticas a detalle.",
-               "EGG es gratis. Alertas y estadísticas completas con el registro: enlace en el primer comentario.",
-               "Solo datos, gratis. Registro para alertas en el primer comentario."],
+    "tiktok": ["Seguinos: un dato así cada día.",
+               "Easy Gold Glitch · el dato que nadie mira.",
+               "Solo datos de fútbol. Seguinos para el próximo."],
     "ig": ["EGG · estadística de fútbol con un modelo propio. Gratis: registrate en la bio para alertas y estadísticas a detalle.",
            "Guardalo para antes del partido. Todo gratis: registro en la bio, sin pagar nada.",
            "Cada día, el dato que nadie mira. Gratis: alertas y estadísticas a detalle con el registro de la bio."],
@@ -1404,7 +1405,16 @@ def _tick(dry: bool) -> None:
     except Exception as e:
         log(f"Seguimiento: {e}")
 
-    # 2) posts that are due
+    # 2) posts that are due — but not while Claude Code's sign-in is expired: every publish would fail after the
+    #    whole render (that is what happened Dec 17-18: two days of videos made and none published)
+    try:
+        import goldglitch_claude_cli as CC
+        if CC.login_expired() and not CC.check_login():
+            log("NO SE PUBLICA: " + CC.LOGIN_MSG)
+            save_json(STATE, st)
+            return
+    except Exception as e:
+        log(f"  revisión de la sesión de Claude Code: {e}")
     for i, post in enumerate(st.get("plan") or []):
         if post.get("status") in ("done", "skipped") or post["time"] > now.strftime("%H:%M"):
             continue

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 MODEL = os.environ.get("REDES_MODELO", "claude-haiku-5-5")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +28,33 @@ class CliError(RuntimeError):
 
 class UsageLimit(CliError):
     """Pro usage cap reached: wait for the reset (nothing is lost, the next run retries)."""
+
+
+class LoginExpired(CliError):
+    """Claude Code's sign-in on this PC expired: nothing can publish until the owner signs in again."""
+
+
+LOGIN_ALERT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "redes_alerta_login.txt")
+LOGIN_MSG = ("La sesión de Claude Code en este PC venció: los agentes no pueden publicar. Abre una terminal en "
+             "D:\\SoccerPrediction y escribe  claude auth login  (o, para que no vuelva a vencer en tareas automáticas, "
+             "claude setup-token  y pon el token en el .env como CLAUDE_CODE_OAUTH_TOKEN=...).")
+
+
+def login_expired() -> bool:
+    return os.path.exists(LOGIN_ALERT)
+
+
+def check_login(timeout: int = 90) -> bool:
+    """With the alert up, one tiny call says whether the owner already signed in again (and clears the alert)."""
+    if not login_expired():
+        return True
+    try:
+        run("Responde solo: ok", "Responde solo: ok", timeout=timeout)
+        return True
+    except LoginExpired:
+        return False
+    except CliError:
+        return True
 
 
 def find_claude() -> str | None:
@@ -116,10 +144,21 @@ def run(prompt: str, system: str, *, mcp_config: dict | None = None, allowed_too
     blob = f"{text} {p.stderr or ''} {out[:500]}".lower()
     if re.search(r"usage limit|limit reached|rate.?limit|l[ií]mite de uso|5-hour limit|weekly limit", blob):
         raise UsageLimit("se alcanzó el límite de uso de tu plan; se reintentará después del reinicio")
-    if "not logged in" in blob or "please run /login" in blob or "authentication" in blob and j.get("is_error"):
-        raise CliError("Claude Code no tiene sesión iniciada: abre una terminal, escribe  claude  e inicia sesión")
+    if re.search(r"not logged in|please run /login|failed to authenticate|cannot be renewed|claude auth login|"
+                 r"invalid api key|oauth token has expired", blob):
+        try:
+            with open(LOGIN_ALERT, "w", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M") + "  " + LOGIN_MSG + "\n")
+        except OSError:
+            pass
+        raise LoginExpired(LOGIN_MSG)
     if p.returncode != 0 or j.get("is_error"):
         raise CliError(f"Claude Code falló ({p.returncode}): {(text or p.stderr or out)[:300]}")
+    if os.path.exists(LOGIN_ALERT):          # signed in again: the alert goes away by itself
+        try:
+            os.remove(LOGIN_ALERT)
+        except OSError:
+            pass
     return text
 
 
