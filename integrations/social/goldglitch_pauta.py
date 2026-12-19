@@ -424,12 +424,29 @@ def _sorpresa_story(x: dict) -> dict:
             "palanca": "sorpresa"}
 
 
+FUTBOL_WORDS = re.compile(r"\b(f[uú]tbol|gol(es)?|liga|partido|champions|copa|selecci[oó]n|fichaj\w*|t[eé]cnico|entrenador|"
+                          r"\bdt\b|estadio|cl[aá]sico|torneo|jornada|mundial|premier|laliga|serie a|bundesliga|ligue 1|"
+                          r"libertadores|sudamericana|delantero|portero|arquero|hinchas?|final(ista)?|descenso|goleador|"
+                          r"\bvs\.?\b|empate|derrota|victoria|penal(es|ti)?)\b", re.I)
+OFF_TOPIC = re.compile(r"\b(odds|betting|bet|tips?|predictions?|picks?|apuestas?|cuotas?|pron[oó]sticos? de apuesta|"
+                       r"clima|pron[oó]stico del tiempo|temperatura|lluvia|marvel|avengers|pel[ií]cula|netflix|serie de tv|"
+                       r"actor|actriz|cantante|concierto|lotería|loteria|chance|baloto)\b", re.I)
+
+
+def futbolero(text: str) -> bool:
+    """A real football topic (not weather in Santa Fe, a Marvel film or a betting-tips page)."""
+    t = str(text or "")
+    return bool(FUTBOL_WORDS.search(t)) and not OFF_TOPIC.search(t)
+
+
 def fallback(inp: dict) -> dict:
     """No AI available: the stories come straight from the biggest football searches and the headlines."""
     hist, used = [_sorpresa_story(x) for x in (inp.get("sorpresas_del_dia") or [])[:1]], []
     rachas = inp.get("rachas_reales") or []
     for t in inp.get("busquedas_futbol") or []:
         key = " ".join([t["busqueda"]] + list(t.get("noticias") or []))
+        if not futbolero(key):                 # Dec 18 2026: weather, Marvel and betting-tips pages got in as "football"
+            continue
         if any(similarity(key, u) >= 0.2 for u in used):
             continue
         used.append(key)
@@ -447,6 +464,8 @@ def fallback(inp: dict) -> dict:
         if len(hist) >= 4:
             break
         title = h.split(" — ")[0]
+        if not futbolero(h):
+            continue
         hist.append({"titular": title, "por_que_hoy": "titular de hoy", "fuentes": [title],
                      "debate": "¿Exageran o tiene razón?", "ganchos": [title.split(": ", 1)[-1][:80]],
                      "formatos": ["noticia", "reel"], "fuerza": 4,

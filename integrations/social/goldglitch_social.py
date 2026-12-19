@@ -696,7 +696,10 @@ def _build(post: dict, facts: dict, ag: Agents, now: datetime, tag: str, shown: 
         post = {**post, "palanca": M.elegir_para(post, _txt, t, (hist or {}).get("palanca"))}
         post["gancho"] = M.gancho_para(post)
         post["cierre"] = M.cierre_para(post)
-        log(f"  método: palanca '{post['palanca']}', gancho '{post['gancho']}', cierre '{post['cierre']}'")
+        post["estructura"] = M.estructura_para(post)
+        post["marca"] = M.marca_para(post)
+        log(f"  método: palanca '{post['palanca']}', gancho '{post['gancho']}', cierre '{post['cierre']}', "
+            f"estructura '{post['estructura']}', marca {'sí' if post['marca'] else 'no'}")
     except Exception as e:
         log(f"  método: sin palanca ({e})")
     tx = ag.write(post, data)
@@ -1022,7 +1025,7 @@ def caption(tx: dict, key: str) -> str:
         body = tiktok_clean(body) or "Datos de fútbol"
         return f"{body}\n\n{TT_SAFE_SIGN[h % len(TT_SAFE_SIGN)]}\n\n" + " ".join(
             "#" + t for t in [t for t in tags if not re.search(r"pron|pick|apuest|bet|cuota|tip", t, re.I)][:TAGS_N["tiktok"]])
-    if not re.search(r"gratis|gratuit", body, re.I):      # always invite to sign up, in a rotating line
+    if not re.search(r"gratis|gratuit", body, re.I) and h % 3 == 0:   # the sign-up line in one caption of three, not all
         pool = SIGNATURES.get(key, SIGNATURES["ig"])
         body += "\n\n" + pool[h % len(pool)]
     tags = [t for t in tags if not SPAM_TAGS.match(t)]
