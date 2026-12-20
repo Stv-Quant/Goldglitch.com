@@ -371,14 +371,39 @@ def expediente(hist: dict | None, texto: str = "", log=print, web: bool = True) 
 IGNORAR = {"18", "90", "100", "2025", "2026", "2027", "1", "2", "3"}
 
 
+def _variantes(n: str) -> set[str]:
+    """Ways the same figure can be written: 0.934 → 93, 93.4, 93,4; 1029 → 1.029; 90.9 → 91."""
+    out = {n, n.replace(".", ","), n.replace(",", ".")}
+    try:
+        x = float(n.replace(",", "."))
+    except ValueError:
+        return out
+    vals = [x]
+    if 0 < x < 1:
+        vals.append(x * 100)                       # model probabilities are fractions, scripts say percent
+    for v in vals:
+        for r in (str(int(round(v))), str(int(v)), f"{v:.1f}", f"{v:.1f}".replace(".", ",")):
+            out.add(r)
+        if v >= 1000 and v == int(v):
+            out.add(f"{int(v):,}".replace(",", "."))
+    return out
+
+
 def sin_respaldo(texto: str, *fuentes) -> list[str]:
     """Numbers in the script that appear nowhere in the dossier or the data (small counts and years excepted)."""
     blob = json.dumps(fuentes, ensure_ascii=False, default=str)
-    pool = set(re.findall(r"\d+(?:[.,]\d+)?", blob))
-    pool |= {x.replace(".", ",") for x in pool} | {x.replace(",", ".") for x in pool}
-    pool |= {x.split(".")[0] for x in pool} | {x.split(",")[0] for x in pool}
+    pool: set[str] = set()
+    for n in re.findall(r"\d+(?:[.,]\d+)?", blob):
+        pool |= _variantes(n)
     clean = re.sub(r"https?://\S+|#\w+|\b\d{1,2}:\d{2}\b", " ", texto)
-    return sorted({n for n in re.findall(r"\b\d+(?:[.,]\d+)?\b", clean) if n not in pool and n not in IGNORAR})
+    falt = []
+    for n in set(re.findall(r"\b\d{1,3}(?:\.\d{3})+\b|\b\d+(?:[.,]\d+)?\b", clean)):
+        if n in IGNORAR:
+            continue
+        cands = {n, n.replace(".", "")} if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", n) else {n}
+        if not any(c in pool or c in IGNORAR for c in cands):
+            falt.append(n)
+    return sorted(falt)
 
 
 if __name__ == "__main__":
