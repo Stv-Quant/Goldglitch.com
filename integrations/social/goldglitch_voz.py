@@ -203,7 +203,7 @@ def _tempo(res: list) -> list:
 PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Glich punto com"),
              (r"(?i)\beasy\s*gold\s*glitch\b", "Isi Gold Glich"), (r"(?i)\bgold\s*glitch\b", "Gold Glich"),
              # the brand is always said in full: the owner's recordings say "Easy Gold Glitch", never the letters
-             (r"\bEGG\b", "Isi Gold Glich"), (r"%", " por ciento"),
+             (r"\bEGG\b", "Isi Gold Glich"), (r"%", " por ciento"), (r"\bxGA?\b", "equis ge"),
              # foreign names the Spanish voice gets wrong ("Kylian en Bapé"): written the way a narrator says them
              (r"\bMbapp[ée]\b", "Embapé"), (r"\bØdegaard\b", "Ódegor"), (r"\bGy[öo]keres\b", "Yókeres"),
              (r"\bHaaland\b", "Jóland"), (r"\bBellingham\b", "Bélingam"), (r"\bVin[íi]cius\b", "Vinísius"),
@@ -212,12 +212,96 @@ PRONUNCIA = [(r"(?i)\beasy\s*gold\s*glitch(\s*punto\s*com|\.com)", "Isi Gold Gli
              (r"\bLamine Yamal\b", "Lamín Yamal"), (r"\bKvaratskhelia\b", "Kvaraskelia"), (r"\bØ", "O"), (r"ø", "o")]
 
 
+_U = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece",
+      "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós",
+      "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"]
+_D = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"]
+_C = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos",
+      "ochocientos", "novecientos"]
+
+
+def en_letras(n: int) -> str:
+    """Spanish words for a whole number: 1353 → 'mil trescientos cincuenta y tres' (the voices mangle long digits)."""
+    if n < 0:
+        return "menos " + en_letras(-n)
+    if n < 30:
+        return _U[n]
+    if n < 100:
+        d, u = divmod(n, 10)
+        return _D[d] + ("" if u == 0 else " y " + _U[u])
+    if n < 1000:
+        c, r = divmod(n, 100)
+        if n == 100:
+            return "cien"
+        return _C[c] + ("" if r == 0 else " " + en_letras(r))
+    if n < 1_000_000:
+        m, r = divmod(n, 1000)
+        pre = "mil" if m == 1 else _apocope(en_letras(m)) + " mil"
+        return pre + ("" if r == 0 else " " + en_letras(r))
+    if n < 1_000_000_000_000:
+        m, r = divmod(n, 1_000_000)
+        pre = "un millón" if m == 1 else _apocope(en_letras(m)) + " millones"
+        return pre + ("" if r == 0 else " " + en_letras(r))
+    return " ".join(_U[int(c)] for c in str(n))
+
+
+def _apocope(w: str) -> str:
+    """'uno' before a noun or 'mil': veintiún partidos, treinta y un mil."""
+    if w.endswith("veintiuno"):
+        return w[:-9] + "veintiún"
+    if w == "uno" or w.endswith(" uno"):
+        return w[:-3] + "un"
+    return w
+
+
+def numeros(text: str) -> str:
+    """Every figure written out the way a narrator says it, before the voice reads it:
+    1.353 / 1,353 / 1353 → mil trescientos cincuenta y tres · 2,4 / 2.4 → dos coma cuatro · 2-1 → dos a uno ·
+    21 partidos → veintiún partidos · 93% → noventa y tres por ciento."""
+    import re
+
+    def entero(t: str) -> int:
+        return int(re.sub(r"[.,\s]", "", t))
+
+    ordn = {1: "primer", 2: "segundo", 3: "tercer", 4: "cuarto", 5: "quinto", 6: "sexto", 7: "séptimo", 8: "octavo",
+            9: "noveno", 10: "décimo"}
+    text = re.sub(r"\b(10|[1-9])\s?(?:º|°|ª|\.º|er|ro|do|to|vo|no|mo)\b|\b(10|[1-9])(?:º|°|ª)",
+                  lambda m: ordn[int(m.group(1) or m.group(2))], text)
+    text = re.sub(r"\b(primer|tercer)\b(?!\s+(?:puesto|lugar|tiempo|gol|partido|equipo|clasificado|semestre))",
+                  lambda m: m.group(1) + "o", text)
+
+    def marcador(m):
+        return f"{en_letras(int(m.group(1)))} a {en_letras(int(m.group(2)))}"
+
+    text = re.sub(r"(?<![\d.,])(\d{1,2})\s*[-–]\s*(\d{1,2})(?!\d|[.,]\d|\s*%)", marcador, text)   # scores
+    text = re.sub(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", lambda m: en_letras(int(m.group(1))) + (
+        "" if m.group(2) == "00" else " y " + ("media" if m.group(2) == "30" else en_letras(int(m.group(2))))), text)  # 20:30
+
+    def numero(m):
+        t, sig = m.group(1), m.group(2) or ""
+        if re.fullmatch(r"\d{1,3}(?:[.,\u00a0 ]\d{3})+", t):       # thousands separators (1.353, 1,353, 12 500)
+            w = en_letras(entero(t))
+        elif re.fullmatch(r"\d+[.,]\d+", t):                         # decimals (2,4 · 1.5)
+            a, b = re.split(r"[.,]", t)
+            dec = en_letras(int(b)) if not b.startswith("0") else " ".join(_U[int(c)] for c in b)
+            w = f"{en_letras(int(a))} coma {dec}"
+        else:
+            w = en_letras(int(t))
+        if sig and re.match(r"[a-záéíóúñ]", sig, re.I) and not sig.lower().startswith(("y ", "o ")):
+            w = _apocope(w)
+        return w + (" " + sig if sig else "")
+
+    return re.sub(r"(?<![\w.,])(\d{1,3}(?:[.,\u00a0 ]\d{3})+(?![.,]?\d)|\d+[.,]\d+|\d+)(?![\w])(?:\s+(\S+))?", numero, text)
+
+
 def pronuncia(text: str) -> str:
     """How the brand is said out loud, and a more human read: no SHOUTED words (caps are read flat or spelled),
     a breath after commas in long sentences, and no symbols."""
     import re
     for pat, rep in PRONUNCIA:
         text = re.sub(pat, rep, text)
+    if os.environ.get("REDES_VOZ_NUMEROS", "1") != "0":
+        text = numeros(text)
     text = re.sub(r"\b([A-ZÁÉÍÓÚÑ]{4,})\b", lambda m: m.group(1).capitalize(), text)
     text = re.sub(r"[·•|/]+", ", ", text)
     text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()

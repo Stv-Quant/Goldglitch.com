@@ -1425,6 +1425,18 @@ def _tick(dry: bool) -> None:
         except Exception as e:
             log(f"Investigación: {e}")
 
+    try:                                   # the day was planned while Claude was signed out: redo it with research now
+        import goldglitch_claude_cli as CC
+        if (st.get("day") == today and now.hour >= 7 and st.get("repauta") != today and not CC.login_expired()
+                and (P.get(today).get("fuente") in (None, "tendencias"))):
+            st["repauta"] = today
+            log("Claude volvió: se rehace la pauta con investigación y se re-balancea el plan de hoy")
+            P.build(signed("/api/social/feed", {}), log)
+            st["fill_v"] = None                    # forces the re-balance below with the new stories
+            save_json(STATE, st)
+    except Exception as e:
+        log(f"Investigación: no se pudo rehacer la pauta ({e})")
+
     if st.get("day") == today and st.get("fill_v") != getattr(G, "FILL_V", 1):   # new daily budget: re-balance today now
         before = len([p for p in st.get("plan") or [] if p.get("status") not in ("done", "skipped")])
         if not P.get(today):

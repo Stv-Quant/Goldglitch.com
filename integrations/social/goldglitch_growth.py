@@ -829,6 +829,7 @@ def seo_for(today: str) -> dict:
 
 
 ALL_NETS = ("instagram", "facebook", "tiktok", "youtube")
+FILL_ORDER = ("tiktok", "youtube", "instagram", "facebook")
 SPACING = 60            # minutes between two pieces on the same network (fewer, better pieces)
 NET_SPACING: dict = {"facebook": 45}      # Facebook gets many more pieces
 
@@ -848,7 +849,7 @@ NET_DEFAULT = {"sabias_que": ["facebook"], "noticia": ["facebook"], "nba": ["you
 
 MIN_PER_NET = {"tiktok": 4, "instagram": 3, "facebook": 7, "youtube": 4}   # more presence (Dec 11 2026)   # Facebook: the push (Dec 2026)   # TikTok 3 while it recovers from the block   # own pieces a day: fewer and better
 MAX_PER_NET = dict(MIN_PER_NET)
-FILL_V = 7              # bump when the daily minimums change: today's plan is re-balanced right away
+FILL_V = 8              # bump when the daily minimums change: today's plan is re-balanced right away
 
 
 def research_problem(p: dict, stories: dict, recent: list[str]) -> str | None:
@@ -876,7 +877,9 @@ def fill_per_network(plan: list[dict], today: str, minimum: dict | None = None) 
     start = max(_mins("07:00"), (now_co().hour * 60 + now_co().minute + 10) if live else 0)
     end = _mins("23:00")
     out = list(plan or [])
-    for net in ALL_NETS:
+    # video networks first: with few stories (MAX_POR_HISTORIA), filling Instagram/Facebook first left TikTok at
+    # zero pieces (Dec 20 2026: 2 of 15 slots, only the committee's own)
+    for net in FILL_ORDER:
         own = [p for p in out if not p.get("obligatorio") and net in (p.get("redes") or [])]
         if live:
             own = [p for p in own if p.get("time", "") > now_co().strftime("%H:%M") or p.get("status") == "done"]
