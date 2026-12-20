@@ -73,7 +73,11 @@ def load_env() -> None:
                 line = line.strip()
                 if line and not line.startswith("#") and "=" in line:
                     k, v = line.split("=", 1)
-                    os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+                    k, v = k.strip(), v.strip().strip('"').strip("'")
+                    if k == "CLAUDE_CODE_OAUTH_TOKEN" and v:      # the .env token wins over a stale Windows variable
+                        os.environ[k] = v
+                    else:
+                        os.environ.setdefault(k, v)
     except OSError:
         pass
 
