@@ -119,6 +119,11 @@ body.rl>*:not(.rl){visibility:hidden!important}
  text-shadow:0 4px 18px rgba(0,0,0,.85),0 0 2px #000;text-transform:uppercase;letter-spacing:-.01em}
 .rl-cap span{display:inline-block;margin:0 .14em;position:relative}
 .rl-cap .on:after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:10px;background:var(--ac)}
+body.rl-ed .rl-cap{top:1470px;left:96px;right:96px;font:500 50px/1.32 Inter,sans-serif;text-transform:none;letter-spacing:0;
+ text-shadow:0 2px 14px rgba(0,0,0,.85)}
+body.rl-ed .rl-cap span{margin:0 .1em}
+body.rl-ed .rl-cap .on:after{display:none}
+body.rl-ed .rl-live{display:none}
 .rl-brand{position:absolute;color:#fff;font:700 30px/1 Inter,sans-serif;letter-spacing:.12em}
 .rl-live{display:inline-flex;align-items:center;gap:12px;background:#d7192a;color:#fff;font:800 30px/1 Inter;padding:12px 18px;letter-spacing:.08em}
 .rl-live i{width:14px;height:14px;border-radius:50%;background:#fff}
@@ -181,7 +186,8 @@ const gc=$('rl-grain').getContext('2d'),gimg=gc.createImageData(540,960);
 const say=(M.say||'').replace(/\s+/g,' ').trim(),vd=+M.vd||0,words=say?say.split(' '):[];
 let wt;if(Array.isArray(M.wt)&&M.wt.length===words.length)wt=M.wt.map(x=>0.12+x);
 else{const wl=w=>w.length+1+(/[.!?:;…]$/.test(w)?9:/,$/.test(w)?3:0),tot=words.reduce((a,w)=>a+wl(w),0)||1;let acc=0;wt=words.map(w=>{const t=0.12+vd*(acc/tot);acc+=wl(w);return t})}
-const chunks=[];{let c=[];words.forEach((w,i)=>{c.push(i);if(c.length===3||/[.,;:!?…]$/.test(w)){chunks.push(c);c=[]}});if(c.length)chunks.push(c)}
+const ED=!!window.__ed;if(ED)document.body.classList.add('rl-ed');
+const chunks=[];{let c=[];words.forEach((w,i)=>{c.push(i);if(c.length===(ED?7:3)||/[.,;:!?…]$/.test(w)){chunks.push(c);c=[]}});if(c.length)chunks.push(c)}
 const cap=$('rl-cap'),capEnd=0.12+vd+0.35;if(st==='noticia')cap.style.top='1080px';
 const dir=SC[0]%2?1:-1;
 window.__real=function(t,T){
@@ -207,7 +213,7 @@ window.__real=function(t,T){
  // captions
  let cur=-1;for(let i=0;i<wt.length;i++)if(t>=wt[i])cur=i;
  if(cur<0||!chunks.length||t>capEnd){cap.innerHTML=''}else{const ch=chunks.find(x=>x.includes(cur))||chunks[chunks.length-1];
-  cap.innerHTML=ch.map(i=>"<span class='"+(i===cur?'on':'')+"' style='opacity:"+(i<=cur?1:.0)+"'>"+words[i].replace(/</g,'&lt;')+"</span>").join('')}
+  cap.innerHTML=ch.map(i=>"<span class='"+(i===cur?'on':'')+"' style='opacity:"+(i<=cur?1:(ED?.5:0))+"'>"+words[i].replace(/</g,'&lt;')+"</span>").join('')}
 };
 })();
 </script>"""

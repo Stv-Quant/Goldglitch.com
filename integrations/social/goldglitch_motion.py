@@ -155,7 +155,8 @@ window.__egg(0,1);
 def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), meta: dict | None = None,
            prev: list | None = None) -> str:
     import json as _json
-    ctx = (f"<script>window.__look={look!r};window.__scene=[{scene[0]},{scene[1]}];"
+    ed = os.environ.get("REDES_ESTILO", "editorial") == "editorial"
+    ctx = (f"<script>window.__look={look!r};window.__scene=[{scene[0]},{scene[1]}];window.__ed={'true' if ed else 'false'};"
            f"window.__meta={_json.dumps(meta or {}, ensure_ascii=False)};"
            f"window.__sigPrev={_json.dumps([round(v, 1) for v in prev]) if prev else 'null'};</script>")
     import goldglitch_tres as _T3            # every scene, every format: a real 3D world under the text (three.js)
@@ -163,7 +164,7 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
         return _T3.inject(html.replace("</body>", ctx + "</body>", 1) if "</body>" in html else html + ctx)
     import goldglitch_dopamina as _D
     eng = (ctx + _D.TICK + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
-           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.capa())
+           + (SIGNAL if look in SIG_LOOKS else "") + (ED_CSS if ed else "") + _extra_engine(look) + _D.capa())
     return _T3.inject(html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng)
 
 
@@ -549,6 +550,17 @@ function choreo(t){
 #   - karaoke captions word by word, a terminal window with a typed command, a stamp and a hand-drawn circle
 #   - slower rhythm: one idea per scene, time to read
 SIG_LOOKS = ("senal",)
+# editorial house style (Dec 20 2026): subtitles like a documentary, not word-by-word karaoke in giant caps
+ED_CSS = """<style>
+.sg-cap{top:1470px!important;left:96px!important;right:96px!important;font:500 50px/1.32 'Space Grotesk','Inter',sans-serif!important;
+ text-transform:none!important;letter-spacing:0!important;-webkit-text-stroke:0!important;color:#ede6d6!important;
+ text-shadow:0 2px 14px rgba(0,0,0,.85)!important}
+body.sig.hook .sg-cap{top:1330px!important;font-size:58px!important}
+.sg-cap span{transform:none!important;color:inherit!important;margin:0 .1em!important;padding:0!important}
+.sg-cap span.key{color:inherit!important}
+.sg-cap span.fut{opacity:.5}
+.sg-stamp,.sg-ring{display:none!important}
+</style>"""
 SIG_N = 3200
 SIGNAL = r"""
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;700&display=block">
@@ -633,7 +645,8 @@ function sample(){
 const cap=document.createElement('div');cap.className='sg-cap';document.body.appendChild(cap);
 const say=(M.say||'').replace(/\s+/g,' ').trim(),vd=+M.vd||0,wordsS=say?say.split(' '):[];
 const wl=w=>w.length+1+(/[.!?:;…]$/.test(w)?9:/,$/.test(w)?3:0);const tot=wordsS.reduce((a,w)=>a+wl(w),0)||1;let acc=0;const wt=(Array.isArray(M.wt)&&M.wt.length===wordsS.length)?M.wt.map(x=>0.12+x):wordsS.map(w=>{const t=0.12+vd*(acc/tot);acc+=wl(w);return t});
-const chunks=[];{let c=[];wordsS.forEach((w,i)=>{c.push(i);const nx=wordsS[i+1]||'';if(c.length===2||(w.length>3&&/[.,;:!?…]$/.test(w))||(c.length===1&&(w.length+nx.length)>13)){chunks.push(c);c=[]}});if(c.length)chunks.push(c);for(let k=chunks.length-1;k>0;k--)if(chunks[k].length===1&&chunks[k-1].length<4){chunks[k-1]=chunks[k-1].concat(chunks[k]);chunks.splice(k,1)}}
+const CH=window.__ed?7:2;
+const chunks=[];{let c=[];wordsS.forEach((w,i)=>{c.push(i);const nx=wordsS[i+1]||'';if(c.length===CH||(w.length>3&&/[.,;:!?…]$/.test(w))||(!window.__ed&&c.length===1&&(w.length+nx.length)>13)){chunks.push(c);c=[]}});if(c.length)chunks.push(c);for(let k=chunks.length-1;k>0;k--)if(chunks[k].length===1&&chunks[k-1].length<4){chunks[k-1]=chunks[k-1].concat(chunks[k]);chunks.splice(k,1)}}
 const capEnd=0.12+vd+0.45;
 // terminal window around the stage, with a typed command
 const st=document.querySelector('[data-m=stage]'),kickEl=document.querySelector('[data-m=kick]');
@@ -696,12 +709,12 @@ window.__sig=function(t,T){
  let cur=-1;for(let i=0;i<wt.length;i++)if(t>=wt[i])cur=i;
  if(cur<0||!chunks.length||t>capEnd){cap.innerHTML=''}else{const ch=chunks.find(c=>c.includes(cur))||chunks[chunks.length-1];
   const isKey=w=>/\d/.test(w)||w.replace(/[^\wáéíóúñ]/gi,'').length>=6;
-  cap.innerHTML=ch.filter(i=>i<=cur).map(i=>"<span class='"+(i===cur?'on':'past')+(isKey(wordsS[i])?' key':'')+"'>"+wordsS[i].replace(/&/g,'&amp;').replace(/</g,'&lt;')+"</span>").join('')}
+  cap.innerHTML=ch.filter(i=>window.__ed||i<=cur).map(i=>"<span class='"+(i===cur?'on':i<cur?'past':'fut')+(isKey(wordsS[i])?' key':'')+"'>"+wordsS[i].replace(/&/g,'&amp;').replace(/</g,'&lt;')+"</span>").join('')}
  const talking=M.voz!==false&&t>0.12&&t<0.12+vd;eqs.forEach((e,k)=>{const h=talking?6+20*Math.abs(Math.sin(t*(9+k*1.7)+k*1.3)*Math.sin(t*3.1+k)):3;e.style.height=h+'px'});
  tick.style.left=(-((t*90)%900))+'px';
  {const r=win.getBoundingClientRect(),o=8+4*Math.sin(t*3);const P=[[r.left-o,r.top-o],[r.right-46+o,r.top-o],[r.left-o,r.bottom-46+o],[r.right-46+o,r.bottom-46+o]];
   corners.forEach((c,k)=>{c.style.left=P[k][0]+'px';c.style.top=P[k][1]+'px';c.style.opacity=S((t-0.4)/0.5)})}
- {const on=cap.querySelector('.on');if(on&&cur>=0){const a=t-wt[cur];on.style.transform='scale('+(1+0.25*Math.exp(-a*9)*Math.cos(a*30))+')'}}
+ {const on=window.__ed?null:cap.querySelector('.on');if(on&&cur>=0){const a=t-wt[cur];on.style.transform='scale('+(1+0.25*Math.exp(-a*9)*Math.cos(a*30))+')'}}
  // window + terminal
  win.style.opacity=S(t/0.6);const nch=Math.floor(cl((t-0.3)/1.2)*full.length);
  term.innerHTML='<b>&gt;&gt;&gt;</b>'+full.slice(3,Math.max(3,nch)).replace(/</g,'&lt;')+"<span class='sg-cur' style='opacity:"+((Math.floor(t*2.2)%2)?0.15:1)+"'></span>";
