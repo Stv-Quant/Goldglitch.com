@@ -27,6 +27,9 @@ LOOK_CUTS = {   # each luxury room has its own editing grammar
 
 
 def kind_for(look: str, i: int, seed: int = 0) -> str:
+    if os.environ.get("REDES_ESTILO", "editorial") == "editorial":
+        seq = ("dissolve", "dissolve", "leak")          # editorial grammar: quiet cuts
+        return seq[(i + seed) % len(seq)]
     seq = LOOK_CUTS.get(look, KINDS)
     return seq[(i + seed) % len(seq)]
 
@@ -118,6 +121,8 @@ def frame(A: np.ndarray, B: np.ndarray, kind: str, x: float) -> np.ndarray:
     r = ramp(x)
     peak = math.sin(math.pi * x)                       # 0 → 1 (mid) → 0
     first = r < .5
+    if kind == "dissolve":                             # editorial: a plain cross-dissolve, nothing else
+        return A * (1 - r) + B * r
     if kind == "zoom":                                 # push through A, land in B from a zoomed blur
         out = _zoom_blur(A, 1 + 2.2 * r * 2, peak) if first else _zoom_blur(B, 1 + 2.2 * (1 - r) * 2, peak)
         out = _flash(out, max(0, peak - .55) * 1.6)

@@ -46,6 +46,9 @@ FAMILIAS = {
                  "como un narrador de documental o una transmisión de TV."),
     "animado": ("ANIMADO", 2.2, "100% animado, con el estilo de animación del formato (cada uno distinto); el dato del "
                 "día contado como un corto animado: personajes que reaccionan, frases cortas con ritmo."),
+    "editorial": ("EDITORIAL", 3.0, "análisis sobrio de medio deportivo premium (The Athletic, Opta Analyst): una "
+                  "pregunta, la evidencia en 2-3 cifras con su contexto, y la lectura. Frases completas, ritmo pausado, "
+                  "cero exclamaciones, cero urgencia, cero humor infantil; el dato habla solo."),
     "senal": ("SEÑAL", 1.0, "el estilo de la landing: polvo dorado que pasa de ruido a dato; ritmo pausado, una idea "
               "por escena."),
 }
@@ -166,6 +169,20 @@ FORMATOS = [
     F("arte_dither", "animado", "arte", "Trama de puntos monocromática, paleta mínima: estilo Mac de 1984.", estilo="dither"),
     F("arte_capas", "animado", "arte", "2.5D parallax ilustrado: capas planas de paisaje que se mueven a distintas velocidades.", estilo="capas"),
     F("arte_garabato", "animado", "arte", "Garabato a propósito mal dibujado (estilo MS Paint): humor absurdo.", 1.1, estilo="garabato"),
+    # ---------------- editorial (estilo de la casa desde el 20-dic-2026) ----------------
+    F("ed_analisis", "editorial", "real", "La pregunta del partido y la evidencia: 2-3 cifras con su contexto, sobre placas limpias.", 1.4,
+      estilo="doc", grade="frio", luz="nublado"),
+    F("ed_informe", "editorial", "real", "Informe de datos: titular sobrio, cifra principal, comparación con la media de la liga.", 1.3,
+      estilo="noticia", grade="frio"),
+    F("ed_previa", "editorial", "real", "Previa de analista: cómo llegan los dos equipos, en cifras, y qué decide el partido.", 1.3,
+      estilo="tv", grade="calido"),
+    F("ed_tendencia", "editorial", "real", "Una tendencia que se sostiene en el tiempo: el número, el periodo y por qué importa.", 1.1,
+      estilo="doc", grade="calido"),
+    F("ed_contraste", "editorial", "real", "Lo que parece frente a lo que dicen los datos, sin burla: dos cifras enfrentadas.", 1.1,
+      estilo="doc", grade="bn"),
+    F("ed_panorama", "editorial", "real", "Toma amplia del estadio y una sola cifra con mucho contexto: calma y peso.",
+      estilo="cine", grade="frio", luz="nublado"),
+    F("ed_senal", "editorial", "senal", "De ruido a dato: el número se forma con calma y se explica en una frase."),
     # ---------------- señal ----------------
     F("senal", "senal", "senal", "Partículas doradas: de ruido a dato."),
 ]
@@ -194,6 +211,12 @@ def _words(s: str) -> set[str]:
 
 
 PLANOS = ("toon", "arte")      # flat 2D engines: out of rotation since every video is 3D now (goldglitch_tres)
+import os as _os
+EDITORIAL = _os.environ.get("REDES_ESTILO", "editorial") == "editorial"
+# Dec 20 2026, owner: "lo veo muy niño, muy brainrot": the house style is editorial; no clickbait/alarm formats,
+# no high-voltage promo or rain-drama looks
+FUERA_EDITORIAL = {"clickbait", "alarmista", "cartoon", "animado"}
+IDS_FUERA_EDITORIAL = {"real_deporte", "real_lluvia", "real_cine", "real_noche"}
 
 
 def elegir(st: dict | None, tag: str, tema: str | None = None, estilo: str | None = None) -> str:
@@ -202,6 +225,8 @@ def elegir(st: dict | None, tag: str, tema: str | None = None, estilo: str | Non
     weigh much more."""
     recent = list((st or {}).get("formatos_recientes") or [])[-12:]
     vivos = [f for f in FORMATOS if f["motor"] not in PLANOS]       # 2D (cartoon / flat illustration) formats are retired
+    if EDITORIAL:
+        vivos = [f for f in vivos if f["familia"] not in FUERA_EDITORIAL and f["id"] not in IDS_FUERA_EDITORIAL]
     fit = [f for f in vivos if encaja(f["id"], tema)] or vivos
     cands = [f for f in fit if f["id"] not in recent] or fit
     rng = random.Random(int(hashlib.md5(f"fmt|{tag}".encode()).hexdigest()[:8], 16))

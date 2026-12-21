@@ -163,7 +163,7 @@ def inject(html: str, look: str = "terminal", scene: tuple[int, int] = (0, 1), m
         return _T3.inject(html.replace("</body>", ctx + "</body>", 1) if "</body>" in html else html + ctx)
     import goldglitch_dopamina as _D
     eng = (ctx + _D.TICK + ENGINE + (SOUL if look in SOUL_LOOKS else "") + (LUX if look in LUX_LOOKS else "")
-           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.DOPA)
+           + (SIGNAL if look in SIG_LOOKS else "") + _extra_engine(look) + _D.capa())
     return _T3.inject(html.replace("</body>", eng + "</body>", 1) if "</body>" in html else html + eng)
 
 

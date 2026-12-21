@@ -68,7 +68,9 @@ PROGRESSIONS = {   # minor-key degrees (semitones from the root) for 4 bars; tec
 }
 MOODS = {"oscuro": ["oscura", "deep", "vamp"], "euforico": ["himno", "fiesta", "cielo", "subida"], "hipnotico": ["vamp", "hipnotica", "dos"]}
 LEADS = ("supersaw", "organo", "pluck", "campana")
-ENERGIA = os.environ.get("REDES_MUSICA_ENERGIA", "extasis")      # extasis (default): builds, rolls, crashes, supersaws
+ENERGIA = os.environ.get("REDES_MUSICA_ENERGIA",                 # extasis: builds, rolls, crashes, supersaws
+                         "extasis" if os.environ.get("REDES_ESTILO", "editorial") != "editorial" else "sobria")
+SOBRIA = ENERGIA == "sobria"     # editorial (Dec 20 2026): no risers, impacts or whooshes; a low bed under the voice
 CHORDS = {"m7": [0, 3, 7, 10], "m9": [0, 3, 7, 10, 14], "sus": [0, 5, 7, 12], "m": [0, 3, 7, 12]}
 PENTA = [0, 3, 5, 7, 10, 12, 15]
 
@@ -378,6 +380,9 @@ def recipe(seed: int, diseno: dict | None = None) -> dict:
         lo, hi = max(int(lo), 126), max(int(hi), 131)
         if not d.get("animo"):
             d = dict(d, animo="euforico")
+    if SOBRIA:                                                   # editorial bed: slower, deep, no supersaws
+        lo, hi = 112, 118
+        d = dict(d, animo=d.get("animo") if d.get("animo") in ("oscuro", "hipnotico") else "hipnotico", energia="baja")
     lo, hi = {"baja": (lo, min(hi, lo + 3)), "alta": (max(lo, hi - 3), hi)}.get(d.get("energia"), (lo, hi))
     hist = []
     try:
@@ -389,6 +394,8 @@ def recipe(seed: int, diseno: dict | None = None) -> dict:
     leads = [x for x in (n.get("leads_preferidos") or []) if x in LEADS] or list(LEADS)
     if ENERGIA == "extasis":
         leads = ["supersaw", "supersaw"] + leads
+    if SOBRIA:
+        leads = [x for x in leads if x in ("pluck", "campana", "organo")] or ["pluck", "campana"]
     progs = MOODS.get(d.get("animo")) or list(PROGRESSIONS)
     swing_max = float(n.get("swing_max", 0.12))
     rec = {}
@@ -556,18 +563,19 @@ def pista(path: str, seconds: float, cortes: list[tuple[float, str]] | None = No
     groove.x[:, 0], groove.x[:, 1] = gL, gR
     # ---- FX on the edit
     rdur = min(max(drop - 0.2, 0), 3.0)
-    if rdur > 0.6:
+    if rdur > 0.6 and not SOBRIA:
         fx.add(riser(rng, rdur), drop - beat - rdur + 0.05, 0.85)
-    fx.add(impact(rng), drop, 0.95)
+    if not SOBRIA:
+        fx.add(impact(rng), drop, 0.95)
     if hot:
         sec = drop + 8 * bar
         while sec < min(outro, seconds) - 0.5:
             fx.add(riser(rng, 2 * bar), sec - 2 * bar, 0.6)
             sec += 8 * bar
     for c, kind in cortes:
-        if abs(c - drop) > 0.4 and 0.3 < c < seconds - 0.3:
+        if abs(c - drop) > 0.4 and 0.3 < c < seconds - 0.3 and not SOBRIA:
             fx.add(whoosh(rng), max(0, c - 0.2), 0.55, pan=float(rng.uniform(-0.4, 0.4)))
-    if outro < seconds:
+    if outro < seconds and not SOBRIA:
         fx.add(impact(rng), seconds - 0.05, 0.6)
     # ---- mix: sidechain pump on bass/chords/lead, then sum
     sc = side[:, None]

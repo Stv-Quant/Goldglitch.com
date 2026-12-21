@@ -923,7 +923,7 @@ def reel_frame(big: str, small: str = "", color: str = "#f3ecdc", accent: str | 
     host: mood of EGG's avatar presenting the scene (bottom-left), e.g. shock | smug | wink | laugh."""
     accent = accent or house()
     w, h = 1080, 1920
-    glitch = glitch and STYLE.get("ritmo") == "muy_rapido"      # chromatic glitch only on the most frantic days
+    glitch = glitch and STYLE.get("ritmo") == "muy_rapido" and not EDITORIAL   # chromatic glitch only on frantic days
     big, small, kicker = strip_emoji(big), strip_emoji(small), strip_emoji(kicker)
     shadow = "text-shadow:7px 0 0 #ff2d55cc,-7px 0 0 #00e5ffcc,0 18px 60px rgba(0,0,0,.75);" if glitch else "text-shadow:0 18px 60px rgba(0,0,0,.75);"
     badges = ""
@@ -1193,6 +1193,8 @@ def beat(path: str, seconds: float, bpm: int = 148, cuts: list[tuple[float, str]
     chime = lambda t: (math.sin(2 * math.pi * 1318.5 * t) + 0.6 * math.sin(2 * math.pi * 1975.5 * t) + 0.3 * math.sin(2 * math.pi * 2637 * t)) * math.exp(-t * 4.5) * 0.22
     scratch = lambda t: (rnd.random() * 2 - 1) * (0.5 + 0.5 * math.sin(2 * math.pi * 23 * t)) * math.exp(-t * 3) * 0.12
     for t0, fx in (cuts or []):
+        if EDITORIAL:                               # editorial: no sound effects on the edit
+            continue
         add(max(0.0, t0 - 0.11), whoosh, 0.24)
         if fx in ("shake", "punch"):
             add(t0, impact, 0.6)
@@ -1325,9 +1327,16 @@ def R_SCALE() -> float:
     return SCALE
 
 
+EDITORIAL = os.environ.get("REDES_ESTILO", "editorial") == "editorial"
+CALM_FX = {"shake": "slide", "punch": "none", "flash": "none", "countdown": "none", "reveal": "none"}
+
+
 def reel_video(frames: list[tuple[str, float, str]], name: str) -> str:
     """The reel, with the cebo (1.5 s of an unrelated satisfying 3D clip that cuts hard into our hook) in front when
-    the method chose one for this piece (goldglitch_cebo)."""
+    the method chose one for this piece (goldglitch_cebo). Editorial style (default): every scene effect is calm —
+    no shakes, punch zooms, white flashes or RGB glitches."""
+    if EDITORIAL:
+        frames = [(f[0], f[1], CALM_FX.get(f[2], f[2]), *f[3:]) for f in frames]
     path = _reel_video_core(frames, name)
     try:
         import goldglitch_cebo as C
@@ -1373,7 +1382,7 @@ def _reel_video_core(frames: list[tuple[str, float, str]], name: str) -> str:
             z = f"zoompan=z='1.06':x='(iw-iw/zoom)*min(on/{nfr},1)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps=30"
         else:
             z = f"zoompan=z='1.04+0.0015*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps=30"
-        wob = "rotate='0.012*sin(2*PI*t*0.9)':fillcolor=black@1," if fx in ("punch", "slide") else ""
+        wob = "rotate='0.012*sin(2*PI*t*0.9)':fillcolor=black@1," if fx in ("punch", "slide") and not EDITORIAL else ""
         glitch = f",rgbashift=rh=-{8 * S}:bh={8 * S}:enable='lt(t,0.25)'" if fx in ("shake", "flash") else ""
         flash = ",fade=t=in:st=0:d=0.10:color=white" if fx == "flash" else ""
         # moving light sweep (depth) on every scene
@@ -1533,7 +1542,7 @@ def _motion_video(frames, lens, voice, name, M, T) -> str:
         inputs, parts = [], []
         for i, (dd, (_, _secs, fx, _say)) in enumerate(zip(dirs, frames)):
             inputs += ["-framerate", str(fps), "-i", os.path.join(dd, "%04d.jpg")]
-            glitch = ",rgbashift=rh=-10:bh=10:gv=4:enable='lt(t,0.12)'"
+            glitch = "" if EDITORIAL else ",rgbashift=rh=-10:bh=10:gv=4:enable='lt(t,0.12)'"
             flash = ",fade=t=in:st=0:d=0.10:color=white" if fx == "flash" else ""
             parts.append(f"[{i}:v]fps=30,scale=1080:1920,format=yuv420p,setsar=1{glitch}{flash},vignette=PI/6,"
                          f"trim=duration={lens[i]:.3f},setpts=PTS-STARTPTS[v{i}]")
@@ -1591,7 +1600,7 @@ def _assemble(inputs, parts, durs, frames, voice, name, T, count, concat: list[s
     out = os.path.join(OUT, f"{name}.mp4")
     a_in, a_parts, mix = ["-i", audio], [], []
     has_voice = any(voice)
-    a_parts.append(f"[{count}:a]volume={0.16 if has_voice else 1.0}[bg]")
+    a_parts.append(f"[{count}:a]volume={(0.11 if EDITORIAL else 0.16) if has_voice else 1.0}[bg]")
     k = count + 1
     for (st, _), v in zip(starts, voice):
         if v:
