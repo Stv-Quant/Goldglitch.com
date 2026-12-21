@@ -155,6 +155,7 @@ if(sc[0]===0)kind=stat?'numero':'balon';
 if(kind==='escudos'&&crests.length===0)kind=stat?'numero':'balon';
 if(kind==='numero'&&!stat)kind='balon';
 if(sc[0]>0&&kind==='numero'&&domBig.includes(stat.split('/')[0]))kind=crests.length?'escudos':'balon';   // never the same number twice
+if(window.__ed&&kind==='balon')kind=crests.length?'escudos':(stat&&!domBig.includes(stat.split('/')[0])?'numero':'nada');   // editorial: no cartoon ball
 const parts=[];
 async function build(){
  if(kind==='numero'){
