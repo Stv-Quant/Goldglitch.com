@@ -266,6 +266,8 @@ def cebo_para(post: dict, rng: random.Random | None = None) -> bool:
     """Whether this reel opens with the cebo (goldglitch_cebo): Thompson sampling between 'con' and 'sin' per network."""
     if post.get("type") not in ("reel", None) and post.get("type") not in NET_REEL_TYPES:
         return False
+    if os.environ.get("REDES_ESTILO", "editorial") == "editorial" and os.environ.get("REDES_CEBO") != "1":
+        return False                         # editorial house style (Dec 20 2026): no bait opener
     rng = rng or random.Random()
     nets = [n for n in (post.get("redes") or NETS) if n in NETS] or list(NETS)
     st = _load()

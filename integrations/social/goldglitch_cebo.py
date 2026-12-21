@@ -33,7 +33,7 @@ ACTIVE = False            # set by the pipeline for the piece being built (goldg
 
 def activar(on: bool | None) -> None:
     global ACTIVE
-    mode = os.environ.get("REDES_CEBO", "")
+    mode = os.environ.get("REDES_CEBO", "" if os.environ.get("REDES_ESTILO", "editorial") != "editorial" else "0")
     ACTIVE = False if mode == "0" else True if mode == "1" else bool(on)
 
 

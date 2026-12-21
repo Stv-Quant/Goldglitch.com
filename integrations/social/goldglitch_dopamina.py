@@ -22,6 +22,24 @@ window.__tick=function(s,p){p=Math.min(1,Math.max(0,p));if(p>=1||!s)return s;con
  return String(s).replace(raw,out)};
 </script>"""
 
+DOPA_EDITORIAL = r"""<script>
+(function(){
+const SC=window.__scene||[0,1],M=window.__meta||{};
+const cl=x=>Math.min(1,Math.max(0,x)),EO=x=>{x=cl(x);return 1-Math.pow(1-x,3)},EIO=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const html=document.documentElement,body=document.body;
+if(!M.bg)html.style.background='#000';
+html.style.overflow='hidden';body.style.transformOrigin='540px 960px';body.style.willChange='transform,opacity';
+// editorial: a slow push-in and a soft entrance (fade + 28 px rise); no punches, shakes, bursts, flashes or bars
+window.__dopa=function(t,T){
+ T=Math.max(T,0.1);const k=t/T;
+ const s=1+0.022*EIO(k),e=EO(t/0.6),ty=(1-e)*28;
+ body.style.transform='translateY('+ty.toFixed(1)+'px) scale('+s.toFixed(4)+')';
+ body.style.opacity=SC[0]>0||t<0.6?String(0.15+0.85*e):'1';
+ body.style.filter='';
+};
+})();
+</script>"""
+
 DOPA = r"""<script>
 (function(){
 const M=window.__meta||{},SC=window.__scene||[0,1],LK=window.__look||'';
@@ -76,3 +94,9 @@ window.__dopa=function(t,T){
 };
 })();
 </script>"""
+
+
+def capa() -> str:
+    """The motion layer for every scene: calm editorial (default) or the old dopamine one (REDES_ESTILO=viral)."""
+    import os
+    return DOPA if os.environ.get("REDES_ESTILO", "editorial") != "editorial" else DOPA_EDITORIAL
